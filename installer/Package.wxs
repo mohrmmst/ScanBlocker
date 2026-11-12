@@ -1,0 +1,43 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="1.0.1"
+           UpgradeCode="ac68c7a5-0dbd-4c8e-a4f7-45d766677cdf" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of ScanBlocker is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="ScanBlocker">
+        <Directory Id="SERVICEDIR" Name="service">
+          <Component Id="ServiceComponent" Guid="c869138b-b76f-4c2e-b9ef-b2dbb6140719">
+            <File Id="ServiceFile" Source="$(var.PayloadRoot)\service\ScanBlocker.Service.exe" KeyPath="yes" />
+            <ServiceInstall Id="DefenderInstall" Name="ScanBlockerDefender"
+                            DisplayName="ScanBlocker Defender" Description="Monitors inbound scan activity and manages temporary firewall blocks."
+                            Type="ownProcess" Start="auto" Account="LocalSystem" ErrorControl="normal">
+            </ServiceInstall>
+            <ServiceControl Id="DefenderControl" Name="ScanBlockerDefender" Start="install" Stop="both"
+                            Remove="uninstall" Wait="yes" />
+          </Component>
+        </Directory>
+        <Directory Id="PANELDIR" Name="panel">
+          <Component Id="PanelComponent" Guid="05e94f7d-5f8c-463d-bddf-58b98c43f051">
+            <File Id="PanelFile" Source="$(var.PayloadRoot)\panel\ScanBlocker.exe" KeyPath="yes">
+              <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="ScanBlocker"
+                        Description="ScanBlocker Security Console" WorkingDirectory="PANELDIR" Advertise="yes" />
+            </File>
+            <File Source="$(var.PayloadRoot)\panel\D3DCompiler_47_cor3.dll" />
+            <File Source="$(var.PayloadRoot)\panel\DirectWriteForwarder.dll" />
+            <File Source="$(var.PayloadRoot)\panel\PenImc_cor3.dll" />
+            <File Source="$(var.PayloadRoot)\panel\PresentationNative_cor3.dll" />
+            <File Source="$(var.PayloadRoot)\panel\vcruntime140_cor3.dll" />
+            <File Source="$(var.PayloadRoot)\panel\wpfgfx_cor3.dll" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="MainFeature" Title="ScanBlocker" Level="1">
+      <ComponentRef Id="ServiceComponent" />
+      <ComponentRef Id="PanelComponent" />
+    </Feature>
+  </Package>
+</Wix>
+

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <AssemblyName>ScanBlocker.Transport</AssemblyName>
+    <RootNamespace>ScanBlocker.Transport</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ScanBlocker.Contracts/ScanBlocker.Contracts.csproj" />
+  </ItemGroup>
+</Project>

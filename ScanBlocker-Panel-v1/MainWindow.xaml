@@ -1,0 +1,155 @@
+<Window x:Class="ScanBlocker.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ScanBlocker | Security Console" Width="1180" Height="760" MinWidth="990" MinHeight="650"
+        WindowStartupLocation="CenterScreen" Background="#F3F5F8" FlowDirection="RightToLeft">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Ink" Color="#172636"/>
+        <SolidColorBrush x:Key="Muted" Color="#657689"/>
+        <SolidColorBrush x:Key="Accent" Color="#F27C28"/>
+        <Style x:Key="SidebarButton" TargetType="Button">
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Margin" Value="12,3"/>
+            <Setter Property="Padding" Value="18,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+            <Setter Property="Foreground" Value="#E7EDF4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="5">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Right"
+                                              Margin="{TemplateBinding Padding}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#304354"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="20"/>
+            <Setter Property="Margin" Value="0,0,0,16"/>
+        </Style>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Background" Value="#F27C28"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="18,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="BorderBrush" Value="#D7DFE7"/>
+            <Setter Property="Padding" Value="8"/>
+            <Setter Property="MinHeight" Value="34"/>
+        </Style>
+    </Window.Resources>
+    <Grid FlowDirection="LeftToRight">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="#1C2A39">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <Border Background="#F27C28" Height="5"/>
+                    <StackPanel Margin="23,30,10,28" FlowDirection="LeftToRight">
+                        <TextBlock Text="●" Foreground="#F27C28" FontSize="27" VerticalAlignment="Center"/>
+                        <StackPanel Margin="10,0,0,0">
+                            <TextBlock Text="SCANBLOCKER" FontSize="19" FontWeight="Bold" Foreground="White"/>
+                            <TextBlock Text="SECURITY CONSOLE" FontSize="10" Foreground="#9FAEBD"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="مدیریت امنیت" Foreground="#8697A8" Margin="20,0,0,12" FlowDirection="RightToLeft"/>
+                    <Button x:Name="DashboardNav" Content="نمای کلی" Tag="dashboard" Style="{StaticResource SidebarButton}" Click="Navigate"/>
+                    <Button x:Name="BlocksNav" Content="آی‌پی‌های مسدود" Tag="blocks" Style="{StaticResource SidebarButton}" Click="Navigate"/>
+                    <Button x:Name="EventsNav" Content="رویدادها" Tag="events" Style="{StaticResource SidebarButton}" Click="Navigate"/>
+                    <Button x:Name="SettingsNav" Content="سیاست و فهرست مجاز" Tag="settings" Style="{StaticResource SidebarButton}" Click="Navigate"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="20,0,20,24">
+                    <Border Background="#293B4D" CornerRadius="6" Padding="12">
+                        <StackPanel FlowDirection="RightToLeft">
+                            <TextBlock Text="وضعیت سرویس" Foreground="#9FAEBD"/>
+                            <TextBlock x:Name="SideStatus" Text="در حال اتصال..." Foreground="White" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="ScanBlocker  ·  v1.0" Foreground="#8292A2" Margin="0,18,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Grid Grid.Column="1" FlowDirection="RightToLeft">
+            <Grid.RowDefinitions><RowDefinition Height="72"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Border Background="White" BorderBrush="#E1E6EC" BorderThickness="0,0,0,1">
+                <DockPanel Margin="26,0">
+                    <Button DockPanel.Dock="Left" Content="↻  به‌روزرسانی" Click="Refresh_Click" Style="{StaticResource ActionButton}" Background="#283C50" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PageTitle" Text="نمای کلی" Foreground="{StaticResource Ink}" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <Grid Grid.Row="1" Margin="26,24,26,12">
+                <Grid x:Name="DashboardPage">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="پایش ورودی شبکه" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
+                            <TextBlock Text="وضعیت زندهٔ سرویس و تصمیم‌های مسدودسازی" Foreground="{StaticResource Muted}" Margin="0,5,0,24"/>
+                            <UniformGrid Columns="3" Margin="0,0,0,16">
+                                <Border Style="{StaticResource Card}" Margin="0,0,8,16"><StackPanel><TextBlock Text="وضعیت پایش" Foreground="{StaticResource Muted}"/><TextBlock x:Name="HealthText" Text="—" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Ink}" Margin="0,14,0,4"/></StackPanel></Border>
+                                <Border Style="{StaticResource Card}" Margin="8,0,8,16"><StackPanel><TextBlock Text="مسدودی فعال" Foreground="{StaticResource Muted}"/><TextBlock x:Name="BlockCountText" Text="—" FontSize="26" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,14,0,4"/></StackPanel></Border>
+                                <Border Style="{StaticResource Card}" Margin="8,0,0,16"><StackPanel><TextBlock Text="آخرین بررسی" Foreground="{StaticResource Muted}"/><TextBlock x:Name="LastPollText" Text="—" FontSize="20" FontWeight="Bold" Foreground="{StaticResource Ink}" Margin="0,17,0,4"/></StackPanel></Border>
+                            </UniformGrid>
+                            <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="سیاست تشخیص" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                                <TextBlock x:Name="PolicySummary" Text="در حال خواندن تنظیمات..." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,13,0,0"/>
+                            </StackPanel></Border>
+                            <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="پیام سرویس" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                                <TextBlock x:Name="ErrorText" Text="—" TextWrapping="Wrap" Foreground="#B74337" Margin="0,13,0,0"/>
+                                <TextBlock x:Name="ConnectionHelp" Text="سرویس ScanBlockerDefender باید در Windows Services فعال باشد. پنل هنگام باز شدن مجوز لازم را از ویندوز درخواست می‌کند."
+                                           TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,10,0,0" Visibility="Collapsed"/>
+                            </StackPanel></Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+                <Grid x:Name="BlocksPage" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,18">
+                        <Button x:Name="UnblockButton" DockPanel.Dock="Left" Content="رفع مسدودی انتخاب‌شده" Style="{StaticResource ActionButton}" Click="Unblock_Click" IsEnabled="False"/>
+                        <StackPanel><TextBlock Text="قوانین فعال" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Ink}"/><TextBlock Text="فقط قوانین ساخته‌شده توسط سرویس" Foreground="{StaticResource Muted}" Margin="0,5,0,0"/></StackPanel>
+                    </DockPanel>
+                    <Border Grid.Row="1" Style="{StaticResource Card}">
+                        <DataGrid x:Name="BlocksGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" GridLinesVisibility="Horizontal" BorderThickness="0" FlowDirection="LeftToRight" SelectionChanged="BlocksSelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Remote IP" Binding="{Binding Ip}" Width="*"/>
+                                <DataGridTextColumn Header="Detected UTC" Binding="{Binding CreatedUtc}" Width="*"/>
+                                <DataGridTextColumn Header="Expires" Binding="{Binding ExpiresLabel}" Width="*"/>
+                                <DataGridTextColumn Header="Evidence" Binding="{Binding Reason}" Width="2*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+                <Grid x:Name="EventsPage" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock Text="آخرین رویدادهای سرویس" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Ink}" Margin="0,0,0,18"/>
+                    <Border Grid.Row="1" Style="{StaticResource Card}"><ListBox x:Name="EventsList" BorderThickness="0" FontFamily="Consolas" FontSize="13" FlowDirection="LeftToRight"/></Border>
+                </Grid>
+                <ScrollViewer x:Name="SettingsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="سیاست تشخیص" FontSize="24" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
+                        <TextBlock Text="برای کاهش خطای تشخیص، هر سه آستانه باید هم‌زمان برقرار شوند." Foreground="{StaticResource Muted}" Margin="0,5,0,18"/>
+                        <Border Style="{StaticResource Card}"><StackPanel>
+                            <TextBlock Text="تعداد پورت متمایز (۱۰ تا ۵۰۰)"/><TextBox x:Name="PortsInput" Margin="0,5,0,12"/>
+                            <TextBlock Text="حداقل تلاش اتصال (۲۰ تا ۱۰۰۰۰)"/><TextBox x:Name="AttemptsInput" Margin="0,5,0,12"/>
+                            <TextBlock Text="حداقل پورت ردشده (۳ تا ۵۰۰)"/><TextBox x:Name="DeniedInput" Margin="0,5,0,12"/>
+                            <TextBlock Text="بازهٔ مشاهده، ثانیه (۱۰ تا ۱۲۰)"/><TextBox x:Name="WindowInput" Margin="0,5,0,12"/>
+                            <TextBlock Text="مدت مسدودی، دقیقه (از ۱ دقیقه)"/><TextBox x:Name="DurationInput" Margin="0,5,0,7"/>
+                            <CheckBox x:Name="InfiniteBlockInput" Content="نامحدود؛ تا وقتی خودم رفع مسدودی کنم" Checked="InfiniteBlockChanged" Unchecked="InfiniteBlockChanged" Margin="0,0,0,12"/>
+                            <TextBlock Text="فهرست مجاز؛ هر خط یک IP یا CIDR"/><TextBox x:Name="WhitelistInput" Height="110" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,5,0,14"/>
+                            <Button x:Name="SaveButton" Content="ذخیرهٔ سیاست" Style="{StaticResource ActionButton}" HorizontalAlignment="Right" Click="SaveSettings_Click" IsEnabled="False"/>
+                        </StackPanel></Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

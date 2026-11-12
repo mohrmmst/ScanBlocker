@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ScanBlocker.Runner/ScanBlocker.Runner.csproj" />
+    <Project Path="src/ScanBlocker.Tests/ScanBlocker.Tests.csproj" />
+  </Folder>
+  <Project Path="src/ScanBlocker.Contracts/ScanBlocker.Contracts.csproj" />
+  <Project Path="src/Transport/ScanBlocker.Transport.csproj" />
+</Solution>

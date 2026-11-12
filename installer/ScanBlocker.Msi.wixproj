@@ -1,0 +1,9 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <Platform>x64</Platform>
+    <OutputName>ScanBlocker-1.0.1-x64</OutputName>
+    <DefineConstants>PayloadRoot=$(MSBuildThisFileDirectory)payload</DefineConstants>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+</Project>
