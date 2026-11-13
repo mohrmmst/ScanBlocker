@@ -89,6 +89,7 @@ internal static class Program
             Run("auditpol.exe", "/set", "/subcategory:Filtering Platform Packet Drop", "/success:enable", "/failure:enable");
             Run("sc.exe", "start", ServiceName);
             WaitForRunning();
+            Run(Path.Combine(InstallDir, "panel", "ScanBlocker.exe"), "--register-startup");
             CreateShortcut();
         }
         finally { try { Directory.Delete(stage, true); } catch { } }
@@ -96,6 +97,8 @@ internal static class Program
 
     private static void Uninstall()
     {
+        string panel = Path.Combine(InstallDir, "panel", "ScanBlocker.exe");
+        if (File.Exists(panel)) Run(panel, "--remove-startup");
         if (ServiceExists())
         {
             Run("sc.exe", "stop", ServiceName, allowedFailure: true);
@@ -106,6 +109,8 @@ internal static class Program
         string shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
             "ScanBlocker.lnk");
         if (File.Exists(shortcut)) File.Delete(shortcut);
+        string desktopShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "ScanBlocker.lnk");
+        if (File.Exists(desktopShortcut)) File.Delete(desktopShortcut);
         if (Directory.Exists(InstallDir)) Directory.Delete(InstallDir, true);
         // Operator settings and logs are preserved for later inspection or reinstall.
     }
@@ -202,10 +207,14 @@ internal static class Program
         string panel = Path.Combine(InstallDir, "panel", "ScanBlocker.exe");
         Type shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new IOException("Shell shortcuts are unavailable.");
         dynamic shell = Activator.CreateInstance(shellType)!;
-        dynamic link = shell.CreateShortcut(shortcut);
-        link.TargetPath = panel;
-        link.WorkingDirectory = Path.GetDirectoryName(panel);
-        link.Description = "ScanBlocker Security Console";
-        link.Save();
+        string desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "ScanBlocker.lnk");
+        foreach (string path in new[] { shortcut, desktop })
+        {
+            dynamic link = shell.CreateShortcut(path);
+            link.TargetPath = panel;
+            link.WorkingDirectory = Path.GetDirectoryName(panel);
+            link.Description = "ScanBlocker Security Console";
+            link.Save();
+        }
     }
 }

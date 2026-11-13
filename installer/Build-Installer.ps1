@@ -17,6 +17,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Service publish failed.' }
     -p:PublishSingleFile=true -p:PublishTrimmed=false -o (Join-Path $payload 'panel')
 if ($LASTEXITCODE -ne 0) { throw 'Panel publish failed.' }
 
+Copy-Item (Join-Path $root 'ScanBlocker-Panel-v1/Assets/Fonts/OFL.txt') (Join-Path $payload 'panel/Vazirmatn-OFL.txt') -Force
+
 # The WPF native bridge must remain next to the executable. Incremental single-file
 # publish can omit these files even though the application still loads them by name.
 $panelRuntime = Join-Path $root 'ScanBlocker-Panel-v1/bin/Release/net10.0-windows/win-x64'
@@ -39,7 +41,7 @@ Write-Host "Installer ready: $(Join-Path $output 'ScanBlocker-Setup.exe')"
 
 & dotnet build (Join-Path $PSScriptRoot 'ScanBlocker.Msi.wixproj') -c Release -v:q
 if ($LASTEXITCODE -ne 0) { throw 'MSI build failed.' }
-$msi = Join-Path $PSScriptRoot 'bin/x64/Release/ScanBlocker-1.0.1-x64.msi'
+$msi = Join-Path $PSScriptRoot 'bin/x64/Release/ScanBlocker-1.0.9-x64.msi'
 if (-not (Test-Path $msi)) { throw "MSI output not found: $msi" }
-Copy-Item $msi (Join-Path $output 'ScanBlocker-1.0.1-x64.msi') -Force
-Write-Host "MSI ready: $(Join-Path $output 'ScanBlocker-1.0.1-x64.msi')"
+Copy-Item $msi (Join-Path $output 'ScanBlocker-1.0.9-x64.msi') -Force
+Write-Host "MSI ready: $(Join-Path $output 'ScanBlocker-1.0.9-x64.msi')"

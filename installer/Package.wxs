@@ -1,9 +1,11 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="1.0.1"
+  <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="1.0.9"
            UpgradeCode="ac68c7a5-0dbd-4c8e-a4f7-45d766677cdf" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of ScanBlocker is already installed." />
     <MediaTemplate EmbedCab="yes" />
+    <Icon Id="ScanBlockerIcon.exe" SourceFile="$(var.PayloadRoot)\panel\ScanBlocker.exe" />
     <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="ScanBlocker">
@@ -22,8 +24,10 @@
           <Component Id="PanelComponent" Guid="05e94f7d-5f8c-463d-bddf-58b98c43f051">
             <File Id="PanelFile" Source="$(var.PayloadRoot)\panel\ScanBlocker.exe" KeyPath="yes">
               <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="ScanBlocker"
-                        Description="ScanBlocker Security Console" WorkingDirectory="PANELDIR" Advertise="yes" />
+                        Description="ScanBlocker Security Console" WorkingDirectory="PANELDIR" Advertise="yes" Icon="ScanBlockerIcon.exe" />
+              <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="ScanBlocker" Description="ScanBlocker Security Console" WorkingDirectory="PANELDIR" Advertise="yes" Icon="ScanBlockerIcon.exe" />
             </File>
+            <File Source="$(var.PayloadRoot)\panel\Vazirmatn-OFL.txt" />
             <File Source="$(var.PayloadRoot)\panel\D3DCompiler_47_cor3.dll" />
             <File Source="$(var.PayloadRoot)\panel\DirectWriteForwarder.dll" />
             <File Source="$(var.PayloadRoot)\panel\PenImc_cor3.dll" />
@@ -34,6 +38,14 @@
         </Directory>
       </Directory>
     </StandardDirectory>
+    <CustomAction Id="RegisterTray" FileRef="PanelFile" ExeCommand="--register-startup" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="RemoveTray" FileRef="PanelFile" ExeCommand="--remove-startup" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="RollbackTray" FileRef="PanelFile" ExeCommand="--remove-startup" Execute="rollback" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RollbackTray" Before="RegisterTray" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
+      <Custom Action="RegisterTray" After="InstallFiles" Condition="NOT REMOVE" />
+      <Custom Action="RemoveTray" Before="RemoveFiles" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
     <Feature Id="MainFeature" Title="ScanBlocker" Level="1">
       <ComponentRef Id="ServiceComponent" />
       <ComponentRef Id="PanelComponent" />

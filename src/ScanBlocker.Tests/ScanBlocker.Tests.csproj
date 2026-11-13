@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\ScanBlocker-Panel-v1\NotificationTracker.cs" Link="NotificationTracker.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\ScanBlocker.Contracts\ScanBlocker.Contracts.csproj" />
     <ProjectReference Include="..\Transport\ScanBlocker.Transport.csproj" />
     <ProjectReference Include="..\ScanBlocker.Service\ScanBlocker.Service.csproj" />

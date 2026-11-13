@@ -23,6 +23,29 @@ public sealed class DefenderSettings
     }
 }
 
+public static class PrivateAllowlist
+{
+    public static DefenderSettings Add(DefenderSettings settings, string address)
+    {
+        if (!IPAddress.TryParse(address, out var ip) || !ScanPolicy.IsPrivateIpv4(ip))
+            throw new ArgumentException("The address is not a private IPv4 address.");
+        settings.Validate();
+        var updated = new DefenderSettings
+        {
+            DistinctPorts = settings.DistinctPorts, MinimumAttempts = settings.MinimumAttempts,
+            MinimumDeniedPorts = settings.MinimumDeniedPorts, WindowSeconds = settings.WindowSeconds,
+            BlockMinutes = settings.BlockMinutes, Whitelist = new List<string>(settings.Whitelist)
+        };
+        if (!updated.Whitelist.Any(x => IpRange.TryParse(x, out var range) && range.Contains(ip)))
+        {
+            if (updated.Whitelist.Count >= 200) throw new InvalidOperationException("Whitelist is full.");
+            updated.Whitelist.Add(ip.ToString());
+        }
+        updated.Validate();
+        return updated;
+    }
+}
+
 public sealed record TrafficEvent(long RecordId, DateTimeOffset Time, string Source, int Port, int EventId);
 public sealed record ScanFinding(string Ip, int DistinctPorts, int Attempts, int DeniedPorts);
 
@@ -37,20 +60,20 @@ public static class BlockExpiry
     }
 }
 
-public sealed class ScanPolicy(DefenderSettings settings)
+public sealed class ScanPolicy(DefenderSettings settings, int? windowSeconds = null)
 {
     private readonly Dictionary<string, List<TrafficEvent>> _traffic = new(StringComparer.Ordinal);
 
     public ScanFinding? Observe(TrafficEvent item)
     {
         if (item.Port is < 1 or > 65535 || item.EventId is not (5156 or 5157 or 5152) ||
-            !IPAddress.TryParse(item.Source, out var address) || !IsPublicIpv4(address) ||
+            !IPAddress.TryParse(item.Source, out var address) || !(IsPublicIpv4(address) || IsPrivateIpv4(address)) ||
             settings.Whitelist.Any(x => IpRange.TryParse(x, out var range) && range.Contains(address)))
             return null;
         var ip = address.ToString();
         if (!_traffic.TryGetValue(ip, out var events)) _traffic[ip] = events = [];
         events.Add(item);
-        var cutoff = item.Time - TimeSpan.FromSeconds(settings.WindowSeconds);
+        var cutoff = item.Time - TimeSpan.FromSeconds(windowSeconds ?? settings.WindowSeconds);
         events.RemoveAll(e => e.Time <= cutoff);
         int distinct = events.Select(e => e.Port).Distinct().Count();
         int denied = events.Where(e => e.EventId is 5157 or 5152).Select(e => e.Port).Distinct().Count();
@@ -63,7 +86,7 @@ public sealed class ScanPolicy(DefenderSettings settings)
 
     public void Sweep(DateTimeOffset now)
     {
-        var cutoff = now - TimeSpan.FromSeconds(settings.WindowSeconds);
+        var cutoff = now - TimeSpan.FromSeconds(windowSeconds ?? settings.WindowSeconds);
         foreach (var key in _traffic.Keys.ToArray())
         {
             _traffic[key].RemoveAll(e => e.Time <= cutoff);
@@ -87,6 +110,15 @@ public sealed class ScanPolicy(DefenderSettings settings)
             !(b[0] == 203 && b[1] == 0 && b[2] == 113) &&
             b[0] != 0;
     }
+
+    public static bool IsPrivateIpv4(IPAddress address)
+    {
+        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return false;
+        byte[] b = address.GetAddressBytes();
+        return b[0] == 10 || b[0] == 172 && b[1] is >= 16 and <= 31 ||
+               b[0] == 192 && b[1] == 168;
+    }
+
 }
 
 public readonly record struct IpRange(IPAddress Network, int Prefix)

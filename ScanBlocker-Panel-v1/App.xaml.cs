@@ -8,7 +8,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         using var identity = WindowsIdentity.GetCurrent();
-        if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+        if (!identity.IsSystem && !new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
         {
             string executable = System.IO.Path.Combine(AppContext.BaseDirectory, "ScanBlocker.exe");
             try
@@ -30,10 +30,21 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        if (e.Args.Contains("--register-startup", StringComparer.OrdinalIgnoreCase) ||
+            e.Args.Contains("--remove-startup", StringComparer.OrdinalIgnoreCase))
+        {
+            int result = TrayStartup.Configure(e.Args.Contains("--remove-startup", StringComparer.OrdinalIgnoreCase));
+            Shutdown(result);
+            return;
+        }
         base.OnStartup(e);
+        ThemeManager.Load();
+        LanguageManager.Load();
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
+        if (e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase)) window.Hide();
+        window.StartMonitoring();
     }
 }
 

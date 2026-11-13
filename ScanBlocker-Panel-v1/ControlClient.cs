@@ -19,6 +19,15 @@ public sealed class ControlSettings
     public List<string> Whitelist { get; set; } = [];
 }
 
+public sealed class ControlAlert
+{
+    public string Ip { get; set; } = "";
+    public DateTimeOffset DetectedUtc { get; set; }
+    public int DistinctPorts { get; set; }
+    public int Attempts { get; set; }
+    public int DeniedPorts { get; set; }
+}
+
 public sealed class ControlBlock
 {
     public string Ip { get; set; } = "";
@@ -26,8 +35,10 @@ public sealed class ControlBlock
     public DateTimeOffset CreatedUtc { get; set; }
     public DateTimeOffset ExpiresUtc { get; set; }
     public string ExpiresLabel => ExpiresUtc == DateTimeOffset.MaxValue
-        ? "تا رفع دستی" : ExpiresUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+        ? LanguageManager.T("تا رفع دستی", "Until manually unblocked") : ExpiresUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
     public string Reason { get; set; } = "";
+    public bool Pending { get; set; }
+    public string StatusLabel => Pending ? LanguageManager.T("در انتظار پاک‌سازی", "Cleanup pending") : LanguageManager.T("فعال", "Active");
 }
 
 public sealed class ControlSnapshot
@@ -37,6 +48,7 @@ public sealed class ControlSnapshot
     public string LastError { get; set; } = "";
     public ControlSettings Settings { get; set; } = new();
     public List<ControlBlock> Blocks { get; set; } = [];
+    public List<ControlAlert> Alerts { get; set; } = [];
     public List<string> Events { get; set; } = [];
 }
 
@@ -63,7 +75,7 @@ internal static class ControlClient
 
     public static async Task<ControlResponse> SendAsync(ControlRequest request)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(request.Action == "status" ? 10 : 180));
         using var pipe = new NamedPipeClientStream(".", "ScanBlockerControl", PipeDirection.InOut,
             PipeOptions.Asynchronous, TokenImpersonationLevel.Impersonation);
         await pipe.ConnectAsync(timeout.Token);
