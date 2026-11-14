@@ -10,7 +10,7 @@ public static class ThemeManager
     private sealed record ThemePreferences(int Theme, bool Dark);
     private static readonly string PreferencesPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScanBlocker", "appearance.json");
-    private static readonly string[] Accents = ["#FF8B3D", "#17B8CB", "#35C985", "#B57AF2", "#4C91F0"];
+    private static readonly string[] Accents = ["#CB5B50", "#087D9B", "#09846C", "#8057BE", "#2878CC"];
     public static int ThemeIndex { get; private set; }
     public static bool IsDark { get; private set; } = true;
 
@@ -43,26 +43,30 @@ public static class ThemeManager
 
     private static void Apply()
     {
-        var darkBackgrounds = new[] { "#0B1425", "#0C1B22", "#0D1D19", "#18132A", "#101C30" };
-        var darkCards = new[] { "#19283E", "#19313A", "#19342B", "#2C2142", "#1D3552" };
-        var darkSidebars = new[] { "#0C1627", "#101E24", "#10231C", "#1C1530", "#172339" };
-        var lightBackgrounds = new[] { "#FAF4EE", "#EDF7F8", "#EEF8F2", "#F7F1FC", "#EEF5FF" };
-        var lightCards = new[] { "#FFFCF9", "#F9FFFF", "#FAFFFB", "#FFFBFF", "#FFFFFF" };
-        var lightSidebars = new[] { "#263244", "#253B43", "#223E34", "#382C48", "#263951" };
+        var darkBackgrounds = new[] { "#73575B", "#416878", "#426E67", "#655678", "#485F80" };
+        var darkCards = new[] { "#896A6D", "#527D8A", "#54877C", "#7B6A8D", "#5A7294" };
+        var darkSidebars = new[] { "#654A50", "#365967", "#365F58", "#594B6B", "#3A5273" };
+        var lightBackgrounds = new[] { "#FFF3F0", "#EBF8FC", "#ECFAF5", "#F6F1FF", "#EEF6FF" };
+        var lightCards = new[] { "#FFFCFB", "#FBFEFF", "#FBFFFD", "#FEFCFF", "#FCFEFF" };
+        var lightSidebars = new[] { "#FBE0DA", "#D8F0F6", "#D9F4E9", "#E9DFF9", "#DCEBFA" };
+        var lightSelected = new[] { "#F5C5BA", "#B6E2ED", "#B9E9D7", "#D5C4F0", "#BEDBF7" };
+        var lightHover = new[] { "#F8D2CA", "#C9EAF1", "#C9EEDF", "#E0D2F6", "#CEE5FA" };
+        var darkSelected = new[] { "#A47778", "#6495A3", "#659D90", "#927CAB", "#718DB2" };
+        var darkHover = new[] { "#906E70", "#588390", "#588A80", "#806F94", "#607B9D" };
         SetBrush("PageBrush", IsDark ? darkBackgrounds[ThemeIndex] : lightBackgrounds[ThemeIndex]);
         SetBrush("CardBrush", IsDark ? darkCards[ThemeIndex] : lightCards[ThemeIndex]);
         SetBrush("SidebarBrush", IsDark ? darkSidebars[ThemeIndex] : lightSidebars[ThemeIndex]);
-        SetBrush("TopBrush", IsDark ? darkCards[ThemeIndex] : "#FFFFFF");
-        SetBrush("Ink", IsDark ? "#ECF2FA" : "#172636");
-        SetBrush("Muted", IsDark ? "#ACBACE" : "#657689");
+        SetBrush("TopBrush", IsDark ? darkCards[ThemeIndex] : lightCards[ThemeIndex]);
+        SetBrush("Ink", IsDark ? "#FFFFFF" : "#23364B");
+        SetBrush("Muted", IsDark ? "#EDF2FA" : "#52677D");
         SetBrush("Accent", Accents[ThemeIndex]);
-        SetBrush("BorderBrushTheme", IsDark ? "#3C4C62" : "#D7DFE7");
-        SetBrush("SidebarSelected", IsDark ? "#3D5068" : "#51637A");
-        SetBrush("SidebarHover", IsDark ? "#304354" : "#475B70");
-        SetBrush("FieldBrush", IsDark ? "#202E43" : "#FFFFFF");
-        SetBrush("SidebarText", "#F3F6FA");
-        SetBrush("SidebarMuted", "#B5C4D4");
-        SetBrush("StatusBrush", IsDark ? "#263B50" : "#3A5067");
+        SetBrush("BorderBrushTheme", IsDark ? "#9DAABB" : "#D4E2EC");
+        SetBrush("SidebarSelected", IsDark ? darkSelected[ThemeIndex] : lightSelected[ThemeIndex]);
+        SetBrush("SidebarHover", IsDark ? darkHover[ThemeIndex] : lightHover[ThemeIndex]);
+        SetBrush("FieldBrush", IsDark ? darkSidebars[ThemeIndex] : "#FFFFFF");
+        SetBrush("SidebarText", IsDark ? "#FFFFFF" : "#23364B");
+        SetBrush("SidebarMuted", IsDark ? "#E8EFF7" : "#506B7E");
+        SetBrush("StatusBrush", IsDark ? darkSelected[ThemeIndex] : lightSelected[ThemeIndex]);
     }
 
     private static void SetBrush(string name, string hex)

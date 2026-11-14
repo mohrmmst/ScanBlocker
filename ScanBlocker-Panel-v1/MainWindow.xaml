@@ -64,12 +64,12 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
-                <Border x:Name="ItemSurface" Background="{TemplateBinding Background}" CornerRadius="9" Padding="12,8" Margin="4,2">
-                    <ContentPresenter HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <Border x:Name="ItemSurface" Background="{TemplateBinding Background}" CornerRadius="10" Padding="10,8" Margin="3,2">
+                    <StackPanel Orientation="Horizontal"><Ellipse Width="11" Height="11" Fill="{TemplateBinding Tag}" Margin="0,0,9,0"/><ContentPresenter VerticalAlignment="Center"/></StackPanel>
                 </Border>
                 <ControlTemplate.Triggers>
-                    <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource SidebarHover}"/><Setter Property="Foreground" Value="White"/></Trigger>
-                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="White"/></Trigger>
+                    <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource SidebarHover}"/></Trigger>
+                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource SidebarSelected}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate></Setter.Value></Setter>
         </Style>
@@ -82,10 +82,11 @@
                     <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                         <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
                             <Border x:Name="Surface" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource BorderBrushTheme}" Background="{DynamicResource FieldBrush}" Padding="12,7">
-                                <Border.Effect><DropShadowEffect Color="#000000" BlurRadius="12" ShadowDepth="3" Opacity="0.35"/></Border.Effect>
-                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="22"/></Grid.ColumnDefinitions>
-                                    <ContentPresenter Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}" TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ComboBox}}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-                                    <TextBlock Grid.Column="1" Text="⌄" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border.Effect><DropShadowEffect Color="#526B85" BlurRadius="12" ShadowDepth="3" Opacity="0.22"/></Border.Effect>
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/></Grid.ColumnDefinitions>
+                                    <Ellipse Width="11" Height="11" Fill="{DynamicResource Accent}" HorizontalAlignment="Left"/>
+                                    <ContentPresenter Grid.Column="1" Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}" TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ComboBox}}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                    <TextBlock Grid.Column="2" Text="⌄" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -95,8 +96,8 @@
                         </ControlTemplate></ToggleButton.Template>
                     </ToggleButton>
                     <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
-                        <Border MinWidth="185" Margin="0,5,0,12" Padding="3" CornerRadius="12" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushTheme}" BorderThickness="1">
-                            <Border.Effect><DropShadowEffect Color="#000000" BlurRadius="16" ShadowDepth="4" Opacity="0.4"/></Border.Effect>
+                        <Border MinWidth="155" Margin="0,5,0,12" Padding="4" CornerRadius="14" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushTheme}" BorderThickness="1">
+                            <Border.Effect><DropShadowEffect Color="#526B85" BlurRadius="16" ShadowDepth="4" Opacity="0.25"/></Border.Effect>
                             <ScrollViewer MaxHeight="300" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
                         </Border>
                     </Popup>
@@ -132,7 +133,7 @@
                     <StackPanel Margin="23,30,10,28" FlowDirection="LeftToRight" Orientation="Horizontal">
                         <TextBlock Text="●" Foreground="{DynamicResource Accent}" FontSize="27" VerticalAlignment="Center"/>
                         <StackPanel Margin="10,0,0,0">
-                            <TextBlock Text="SCANBLOCKER" FontSize="19" FontWeight="Bold" Foreground="White"/>
+                            <TextBlock Text="SCANBLOCKER" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource SidebarText}"/>
                             <TextBlock Text="SECURITY CONSOLE" FontSize="10" Foreground="{DynamicResource SidebarMuted}"/>
                         </StackPanel>
                     </StackPanel>
@@ -147,7 +148,7 @@
                     <Border Background="{DynamicResource StatusBrush}" CornerRadius="12" Padding="12">
                         <StackPanel FlowDirection="RightToLeft">
                             <TextBlock Text="{DynamicResource Loc6}" Foreground="{DynamicResource SidebarMuted}"/>
-                            <TextBlock x:Name="SideStatus" Text="{DynamicResource Loc7}" Foreground="White" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                            <TextBlock x:Name="SideStatus" Text="{DynamicResource Loc7}" Foreground="{DynamicResource SidebarText}" FontWeight="SemiBold" Margin="0,6,0,0"/>
                         </StackPanel>
                     </Border>
                     <TextBlock Text="ScanBlocker  ·  Security Console" Foreground="{DynamicResource SidebarMuted}" Margin="0,18,0,0"/>
@@ -161,8 +162,8 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" FlowDirection="LeftToRight" VerticalAlignment="Center">
                         <Button x:Name="LanguageButton" Content="EN" ToolTip="فارسی / English" Click="Language_Click" Style="{StaticResource ActionButton}" Margin="0,0,10,0"/>
                         <Button x:Name="ModeButton" Content="☀" ToolTip="{DynamicResource Loc8}" Width="44" Click="Mode_Click" Style="{StaticResource ActionButton}" Margin="0,0,10,0"/>
-                        <ComboBox x:Name="ThemeSelector" Width="185" MinHeight="40" FlowDirection="RightToLeft" Style="{StaticResource ThemeCombo}" SelectionChanged="Theme_Changed" VerticalContentAlignment="Center" ToolTip="{DynamicResource Loc9}">
-                            <ComboBoxItem Content="{DynamicResource Loc10}"/><ComboBoxItem Content="{DynamicResource Loc11}"/><ComboBoxItem Content="{DynamicResource Loc12}"/><ComboBoxItem Content="{DynamicResource Loc13}"/><ComboBoxItem Content="{DynamicResource Loc14}"/>
+                        <ComboBox x:Name="ThemeSelector" Width="155" MinHeight="40" FlowDirection="LeftToRight" Style="{StaticResource ThemeCombo}" SelectionChanged="Theme_Changed" VerticalContentAlignment="Center" ToolTip="{DynamicResource Loc9}">
+                            <ComboBoxItem Tag="#CB5B50" Content="{DynamicResource Loc10}"/><ComboBoxItem Tag="#087D9B" Content="{DynamicResource Loc11}"/><ComboBoxItem Tag="#09846C" Content="{DynamicResource Loc12}"/><ComboBoxItem Tag="#8057BE" Content="{DynamicResource Loc13}"/><ComboBoxItem Tag="#2878CC" Content="{DynamicResource Loc14}"/>
                         </ComboBox>
                         <Button Content="{DynamicResource Loc15}" Click="Refresh_Click" Style="{StaticResource ActionButton}" Margin="10,0,0,0"/>
                     </StackPanel>
