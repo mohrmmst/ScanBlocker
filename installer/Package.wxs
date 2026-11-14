@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="1.0.10"
+  <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="1.0.11"
            UpgradeCode="ac68c7a5-0dbd-4c8e-a4f7-45d766677cdf" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of ScanBlocker is already installed." />
     <MediaTemplate EmbedCab="yes" />

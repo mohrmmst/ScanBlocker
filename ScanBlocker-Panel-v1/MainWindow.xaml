@@ -18,12 +18,14 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource BorderBrushTheme}">
+                        <Border x:Name="NavSurface" Background="{TemplateBinding Background}" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource BorderBrushTheme}">
+                            <Border.Effect><DropShadowEffect Color="#536B80" BlurRadius="8" ShadowDepth="2" Opacity="0.13"/></Border.Effect>
                             <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               Margin="{TemplateBinding Padding}" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource SidebarHover}"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="NavSurface" Property="RenderTransform"><Setter.Value><TranslateTransform Y="2"/></Setter.Value></Setter></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -38,27 +40,7 @@
             <Setter Property="Margin" Value="0,0,0,16"/>
             <Setter Property="Effect"><Setter.Value><DropShadowEffect Color="#000000" BlurRadius="15" ShadowDepth="3" Opacity="0.18"/></Setter.Value></Setter>
         </Style>
-        <Style x:Key="ActionButton" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource Accent}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="18,9"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Template">
-                <Setter.Value><ControlTemplate TargetType="Button">
-                    <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}" CornerRadius="12" BorderBrush="#55FFFFFF" BorderThickness="1" Padding="{TemplateBinding Padding}">
-                        <Border.Effect><DropShadowEffect Color="#55000000" BlurRadius="10" ShadowDepth="3" Opacity="0.45"/></Border.Effect>
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ButtonSurface" Property="Opacity" Value="0.85"/></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="ButtonSurface" Property="RenderTransform"><Setter.Value><TranslateTransform Y="2"/></Setter.Value></Setter></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ButtonSurface" Property="Opacity" Value="0.42"/></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate></Setter.Value>
-            </Setter>
-        </Style>
+        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource RaisedButton}"/>
         <Style x:Key="ThemeItem" TargetType="ComboBoxItem">
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -161,7 +143,7 @@
                 <DockPanel Margin="26,0" FlowDirection="LeftToRight">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" FlowDirection="LeftToRight" VerticalAlignment="Center">
                         <Button x:Name="LanguageButton" Content="EN" ToolTip="فارسی / English" Click="Language_Click" Style="{StaticResource ActionButton}" Margin="0,0,10,0"/>
-                        <Button x:Name="ModeButton" Content="☀" ToolTip="{DynamicResource Loc8}" Width="44" Click="Mode_Click" Style="{StaticResource ActionButton}" Margin="0,0,10,0"/>
+                        <Button x:Name="ModeButton" Content="☀" ToolTip="{DynamicResource Loc8}" Width="44" Padding="4,8" Click="Mode_Click" Style="{StaticResource ActionButton}" Margin="0,0,10,0"/>
                         <ComboBox x:Name="ThemeSelector" Width="155" MinHeight="40" FlowDirection="LeftToRight" Style="{StaticResource ThemeCombo}" SelectionChanged="Theme_Changed" VerticalContentAlignment="Center" ToolTip="{DynamicResource Loc9}">
                             <ComboBoxItem Tag="#CB5B50" Content="{DynamicResource Loc10}"/><ComboBoxItem Tag="#087D9B" Content="{DynamicResource Loc11}"/><ComboBoxItem Tag="#09846C" Content="{DynamicResource Loc12}"/><ComboBoxItem Tag="#8057BE" Content="{DynamicResource Loc13}"/><ComboBoxItem Tag="#2878CC" Content="{DynamicResource Loc14}"/>
                         </ComboBox>
@@ -197,7 +179,7 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel Margin="0,0,0,18">
                         <Button x:Name="UnblockButton" DockPanel.Dock="Left" Content="{DynamicResource Loc27}" Style="{StaticResource ActionButton}" Click="Unblock_Click" IsEnabled="False"/>
-                        <StackPanel><TextBlock Text="{DynamicResource Loc28}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource Ink}"/><TextBlock Text="{DynamicResource Loc29}" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"/></StackPanel>
+                        <StackPanel Margin="18,0,18,0"><TextBlock Text="{DynamicResource Loc28}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource Ink}" TextWrapping="Wrap"/><TextBlock Text="{DynamicResource Loc29}" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" TextWrapping="Wrap"/></StackPanel>
                     </DockPanel>
                     <Border Grid.Row="1" Style="{StaticResource Card}">
                         <DataGrid x:Name="BlocksGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" GridLinesVisibility="Horizontal" BorderThickness="0" FlowDirection="LeftToRight" SelectionChanged="BlocksSelectionChanged">
@@ -221,7 +203,7 @@
                     <DockPanel Margin="0,0,0,18">
                         <Button x:Name="AllowPrivateButton" DockPanel.Dock="Left" Content="{DynamicResource LocAllow}" Style="{StaticResource ActionButton}" Margin="8,0,0,0" Click="AllowPrivate_Click" IsEnabled="False"/>
                         <Button x:Name="BlockPrivateButton" DockPanel.Dock="Left" Content="{DynamicResource Loc31}" Style="{StaticResource ActionButton}" Click="BlockPrivate_Click" IsEnabled="False"/>
-                        <StackPanel><TextBlock Text="{DynamicResource Loc32}" FontSize="24" FontWeight="Bold"/><TextBlock Text="{DynamicResource Loc33}" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"/></StackPanel>
+                        <StackPanel Margin="18,0,18,0"><TextBlock Text="{DynamicResource Loc32}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap"/><TextBlock Text="{DynamicResource Loc33}" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" TextWrapping="Wrap"/></StackPanel>
                     </DockPanel>
                     <Border Grid.Row="1" Style="{StaticResource Card}">
                         <DataGrid x:Name="AlertsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" BorderThickness="0" FlowDirection="LeftToRight" SelectionChanged="AlertsSelectionChanged">
