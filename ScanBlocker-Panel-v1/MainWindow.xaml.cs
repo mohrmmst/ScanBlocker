@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _notificationTimer = new() { Interval = TimeSpan.FromSeconds(12) };
     private bool _notificationDisplayed;
     private PrivateDecisionWindow? _decisionWindow;
+    private ControlSnapshot? _latestSnapshot;
 
 
 
@@ -53,9 +54,18 @@ public partial class MainWindow : Window
     private void CheckNotifications(ControlSnapshot snapshot)
     {
         _notifications.Observe(snapshot.Alerts.Select(a => (a.Ip, a.DetectedUtc)),
-            snapshot.Blocks.Where(b => !b.Pending).Select(b => (b.Id, b.Ip)), snapshot.LastError);
+            snapshot.Blocks.Where(b => !b.Pending).Select(b => (b.Id, b.Ip)), snapshot.LastError,
+            snapshot.PublicObservations.Select(a => (a.Ip, a.DetectedUtc)));
         ShowNextNotification();
     }
+
+    private static string DescribeServiceError(string error) => error switch
+    {
+        "Detection capacity limit reached; some events may be missed." => LanguageManager.T("ظرفیت تشخیص پر شده است؛ ممکن است برخی رویدادها بررسی نشوند.", error),
+        "Event log batch limit reached; monitoring may be delayed." => LanguageManager.T("حجم رویدادهای ویندوز زیاد است؛ ممکن است پایش با تأخیر انجام شود.", error),
+        "Outbound flow capacity limit reached; some responses may not be identified." => LanguageManager.T("ظرفیت ثبت اتصال‌های خروجی پر شده است؛ ممکن است برخی پاسخ‌ها شناسایی نشوند.", error),
+        _ => error
+    };
 
     private void ShowNextNotification()
     {
@@ -65,8 +75,9 @@ public partial class MainWindow : Window
         var (title, message) = next.Type switch
         {
             NoticeType.PrivateScan => (LanguageManager.T("هشدار اسکن داخلی", "Internal scan alert"), LanguageManager.T($"{next.Value} — برای تصمیم‌گیری کلیک کنید.", $"{next.Value} — click to decide.")),
+            NoticeType.PublicScan => (LanguageManager.T("اسکن عمومی مشاهده شد", "Public scan observed"), LanguageManager.T($"{next.Value} — مشاهده شد؛ مسدود نشد.", $"{next.Value} — observed; not blocked.")),
             NoticeType.Blocked => (LanguageManager.T("مسدودسازی شبکه", "Network block"), LanguageManager.T($"{next.Value} مسدود شد.", $"{next.Value} was blocked.")),
-            _ => (LanguageManager.T("خطای سرویس امنیتی", "Security service error"), next.Value)
+            _ => (LanguageManager.T("خطای سرویس امنیتی", "Security service error"), DescribeServiceError(next.Value))
         };
         _notificationDisplayed = true;
         _tray.ShowBalloonTip(10000, title, message, System.Windows.Forms.ToolTipIcon.Warning);
@@ -109,12 +120,14 @@ public partial class MainWindow : Window
         BlocksPage.Visibility = tag == "blocks" ? Visibility.Visible : Visibility.Collapsed;
         AlertsPage.Visibility = tag == "alerts" ? Visibility.Visible : Visibility.Collapsed;
         EventsPage.Visibility = tag == "events" ? Visibility.Visible : Visibility.Collapsed;
+        InvestigationPage.Visibility = tag == "investigation" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = tag switch
         {
             "blocks" => LanguageManager.T("آی‌پی‌های مسدود", "Blocked IPs"),
             "alerts" => LanguageManager.T("هشدارهای شبکه داخلی", "Internal alerts"),
             "events" => LanguageManager.T("رویدادها", "Events"),
+            "investigation" => LanguageManager.T("بررسی IP", "IP investigation"),
             "settings" => LanguageManager.T("سیاست و فهرست مجاز", "Policy and allowlist"),
             _ => LanguageManager.T("داشبورد امنیتی", "Security dashboard")
         };
@@ -123,7 +136,7 @@ public partial class MainWindow : Window
 
     private void SelectNavigation(string tag)
     {
-        foreach (var button in new[] { DashboardNav, BlocksNav, AlertsNav, EventsNav, SettingsNav })
+        foreach (var button in new[] { DashboardNav, BlocksNav, AlertsNav, InvestigationNav, EventsNav, SettingsNav })
         {
             bool selected = (string)button.Tag == tag;
             if (selected) button.SetResourceReference(BackgroundProperty, "SidebarSelected");
@@ -146,8 +159,23 @@ public partial class MainWindow : Window
         LanguageButton.Content = LanguageManager.English ? "فا" : "EN";
         ContentRoot.FlowDirection = LanguageManager.English ? FlowDirection.LeftToRight : FlowDirection.RightToLeft;
         TitleStack.FlowDirection = ContentRoot.FlowDirection;
-        foreach (var button in new[] { DashboardNav, BlocksNav, AlertsNav, EventsNav, SettingsNav })
+        foreach (var button in new[] { DashboardNav, BlocksNav, AlertsNav, InvestigationNav, EventsNav, SettingsNav })
             button.HorizontalContentAlignment = LanguageManager.English ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        InvestigationNav.Content = LanguageManager.T("بررسی IP", "IP investigation");
+        InvestigationTitle.Text = LanguageManager.T("بررسی آدرس IP", "Investigate an IP address");
+        InvestigationSubtitle.Text = LanguageManager.T("آدرس را وارد کنید تا وضعیت فعلی و رویدادهای اخیر نمایش داده شود.", "Enter an address to see current status and recent events.");
+        EventSearch.ToolTip = LanguageManager.T("جست‌وجو در رویدادهای اخیر", "Search recent events");
+        InvestigationSearch.ToolTip = LanguageManager.T("آدرس IP", "IP address");
+        PrivatePolicyTitle.Text = LanguageManager.T("سیاست مستقل شبکه داخلی", "Independent internal network policy");
+        AutoBlockUdpInput.Content = LanguageManager.T("مسدودسازی خودکار اسکن UDP عمومی (در غیر این صورت فقط اعلان)", "Automatically block public UDP scans (otherwise alert only)");
+        AutoBlockIpv6Input.Content = LanguageManager.T("مسدودسازی خودکار اسکن IPv6 عمومی (در غیر این صورت فقط اعلان)", "Automatically block public IPv6 scans (otherwise alert only)");
+        PrivatePolicyHelp.Text = LanguageManager.T("خالی: استفاده از آستانه یا مدت عمومی؛ پنجرهٔ آهستهٔ خالی: ۹۰۰ ثانیه. IP داخلی فقط با انتخاب شما مسدود می‌شود.", "Blank: inherit public threshold or duration; a blank slow window means 900 seconds. Internal IPs require your decision to block.");
+        PrivatePortsLabel.Text = LanguageManager.T("پورت‌های متمایز داخلی (۱۰ تا ۵۰۰)", "Internal distinct ports (10–500)");
+        PrivateEventsLabel.Text = LanguageManager.T("حداقل رویداد داخلی (۲۰ تا ۱۰۰۰۰)", "Internal minimum events (20–10000)");
+        PrivateDeniedLabel.Text = LanguageManager.T("پورت‌های ردشدهٔ داخلی (۳ تا ۵۰۰)", "Internal denied ports (3–500)");
+        PrivateSlowLabel.Text = LanguageManager.T("پنجرهٔ تشخیص آهستهٔ داخلی، ثانیه (۱۲۰ تا ۳۶۰۰)", "Internal slow detection window, seconds (120–3600)");
+        PrivateDurationLabel.Text = LanguageManager.T("مدت مسدودی داخلی، دقیقه (۰: نامحدود)", "Internal block duration, minutes (0: indefinite)");
+        UpdateInvestigation();
         if (_tray.ContextMenuStrip is { Items.Count: >= 2 } menu)
         {
             menu.Items[0].Text = LanguageManager.T("باز کردن پنل", "Open console");
@@ -158,7 +186,7 @@ public partial class MainWindow : Window
             LanguageManager.T("پایان مسدودی", "Expires"), LanguageManager.T("شواهد", "Evidence"), LanguageManager.T("وضعیت", "Status") };
         var alertHeaders = new[] {
             LanguageManager.T("آدرس IP", "IP"), LanguageManager.T("زمان تشخیص (UTC)", "Detected UTC"),
-            LanguageManager.T("پورت‌ها", "Ports"), LanguageManager.T("تلاش‌ها", "Attempts"),
+            LanguageManager.T("پورت‌ها", "Ports"), LanguageManager.T("رویدادها", "Events"),
             LanguageManager.T("پورت‌های ردشده", "Denied ports") };
         for (int i = 0; i < blockHeaders.Length; i++) BlocksGrid.Columns[i].Header = blockHeaders[i];
         for (int i = 0; i < alertHeaders.Length; i++) AlertsGrid.Columns[i].Header = alertHeaders[i];
@@ -215,6 +243,7 @@ public partial class MainWindow : Window
 
     private void Display(ControlSnapshot snapshot)
     {
+        _latestSnapshot = snapshot;
         CheckNotifications(snapshot);
         _connected = true;
         SaveButton.IsEnabled = true;
@@ -223,15 +252,25 @@ public partial class MainWindow : Window
         HealthText.Text = snapshot.Health == "Monitoring" ? LanguageManager.T("در حال پایش", "Monitoring") : LanguageManager.T("اختلال", "Degraded");
         BlockCountText.Text = snapshot.Blocks.Count(b => !b.Pending).ToString();
         LastPollText.Text = snapshot.LastPollUtc == default ? LanguageManager.T("هنوز اجرا نشده", "Not yet checked") : snapshot.LastPollUtc.ToLocalTime().ToString("HH:mm:ss");
-        ErrorText.Text = string.IsNullOrEmpty(snapshot.LastError) ? LanguageManager.T("خطایی گزارش نشده است.", "No error reported.") : snapshot.LastError;
-        PolicySummary.Text = $"{snapshot.Settings.DistinctPorts} پورت متفاوت، {snapshot.Settings.MinimumAttempts} تلاش و " +
+        ErrorText.Text = string.IsNullOrEmpty(snapshot.LastError) ? LanguageManager.T("خطایی گزارش نشده است.", "No error reported.") : DescribeServiceError(snapshot.LastError);
+        PacketCaptureText.Text = snapshot.PacketCaptureInterfaces is null
+            ? LanguageManager.T("وضعیت دریافت بسته در این نسخه در دسترس نیست.", "Packet capture status is unavailable in this version.")
+            : LanguageManager.T($"دریافت آزمایشی TCP/IPv4: رابط فعال {snapshot.PacketCaptureInterfaces}، خطا {snapshot.PacketCaptureFailures}، مجموع بسته‌ها از شروع سرویس {snapshot.PacketCaptureParsed:N0}، نمونهٔ ازدست‌رفته {snapshot.PacketCaptureDropped:N0}. فقط ثبت، بدون مسدودی.",
+                $"Experimental TCP/IPv4 capture: {snapshot.PacketCaptureInterfaces} active interfaces, {snapshot.PacketCaptureFailures} failures, {snapshot.PacketCaptureParsed:N0} packets since service startup, {snapshot.PacketCaptureDropped:N0} dropped samples. Observe only.");
+        if (snapshot.KnownResponseEvents is not null)
+            PacketCaptureText.Text += LanguageManager.T($"\nمجموع پاسخ‌های تطبیق‌یافته از شروع سرویس: {snapshot.KnownResponseEvents:N0}", $"\nMatched outbound responses since service startup: {snapshot.KnownResponseEvents:N0}");
+        foreach (var capacity in snapshot.PolicyCapacity)
+            PacketCaptureText.Text += LanguageManager.T(
+                $"\n{capacity.Name}: مبدأ {capacity.Sources:N0}، رویداد فعال {capacity.Events:N0} در {capacity.Buckets:N0} گروه؛ افت تجمعی {capacity.Drops:N0}" + (capacity.Drops > 0 ? $" ({capacity.LastReason})" : ""),
+                $"\n{capacity.Name}: {capacity.Sources:N0} sources, {capacity.Events:N0} active events in {capacity.Buckets:N0} buckets; cumulative drops {capacity.Drops:N0}" + (capacity.Drops > 0 ? $" ({capacity.LastReason})" : ""));
+        PolicySummary.Text = $"{snapshot.Settings.DistinctPorts} پورت متفاوت، {snapshot.Settings.MinimumAttempts} رویداد و " +
             $"{snapshot.Settings.MinimumDeniedPorts} پورت ردشده در {snapshot.Settings.WindowSeconds} ثانیه؛ " +
-            (snapshot.Settings.BlockMinutes == 0 ? "مسدودی تا رفع دستی. " :
+            (snapshot.Settings.ObserveOnly ? "حالت مشاهده؛ بدون مسدودی خودکار عمومی. " : snapshot.Settings.BlockMinutes == 0 ? "مسدودی تا رفع دستی. " :
                 $"مسدودی موقت {snapshot.Settings.BlockMinutes} دقیقه. ") +
             "اسکن IP داخلی هشدار می‌دهد و مسدودی آن با تأیید شما انجام می‌شود.";
         if (LanguageManager.English)
-            PolicySummary.Text = $"{snapshot.Settings.DistinctPorts} distinct ports, {snapshot.Settings.MinimumAttempts} attempts and {snapshot.Settings.MinimumDeniedPorts} denied ports within {snapshot.Settings.WindowSeconds} seconds; " +
-                (snapshot.Settings.BlockMinutes == 0 ? "blocked until manually removed. " : $"blocked for {snapshot.Settings.BlockMinutes} minutes. ") +
+            PolicySummary.Text = $"{snapshot.Settings.DistinctPorts} distinct ports, {snapshot.Settings.MinimumAttempts} events and {snapshot.Settings.MinimumDeniedPorts} denied ports within {snapshot.Settings.WindowSeconds} seconds; " +
+                (snapshot.Settings.ObserveOnly ? "observation mode; no automatic public blocks. " : snapshot.Settings.BlockMinutes == 0 ? "blocked until manually removed. " : $"blocked for {snapshot.Settings.BlockMinutes} minutes. ") +
                 "Internal IPs generate an alert and require your approval to block.";
         string? selectedBlockIp = (BlocksGrid.SelectedItem as ControlBlock)?.Ip;
         string? selectedAlertIp = (AlertsGrid.SelectedItem as ControlAlert)?.Ip;
@@ -243,16 +282,76 @@ public partial class MainWindow : Window
         BlockPrivateButton.IsEnabled = AlertsGrid.SelectedItem is ControlAlert;
         AllowPrivateButton.IsEnabled = AlertsGrid.SelectedItem is ControlAlert;
         UnblockButton.IsEnabled = BlocksGrid.SelectedItem is ControlBlock;
-        EventsList.ItemsSource = snapshot.Events;
+        UpdateEvents();
+        UpdateInvestigation();
         if (_settingsLoaded) return;
         PortsInput.Text = snapshot.Settings.DistinctPorts.ToString();
         AttemptsInput.Text = snapshot.Settings.MinimumAttempts.ToString();
         DeniedInput.Text = snapshot.Settings.MinimumDeniedPorts.ToString();
         WindowInput.Text = snapshot.Settings.WindowSeconds.ToString();
+        ObserveOnlyInput.IsChecked = snapshot.Settings.ObserveOnly;
+        AutoBlockUdpInput.IsChecked = snapshot.Settings.AutoBlockUdp;
+        AutoBlockIpv6Input.IsChecked = snapshot.Settings.AutoBlockIpv6;
+        PrivatePortsInput.Text = snapshot.Settings.PrivateDistinctPorts?.ToString() ?? "";
+        PrivateEventsInput.Text = snapshot.Settings.PrivateMinimumAttempts?.ToString() ?? "";
+        PrivateDeniedInput.Text = snapshot.Settings.PrivateMinimumDeniedPorts?.ToString() ?? "";
+        PrivateSlowInput.Text = snapshot.Settings.PrivateSlowWindowSeconds?.ToString() ?? "";
+        PrivateDurationInput.Text = snapshot.Settings.PrivateBlockMinutes?.ToString() ?? "";
         InfiniteBlockInput.IsChecked = snapshot.Settings.BlockMinutes == 0;
         DurationInput.Text = snapshot.Settings.BlockMinutes == 0 ? "30" : snapshot.Settings.BlockMinutes.ToString();
         WhitelistInput.Text = string.Join(Environment.NewLine, snapshot.Settings.Whitelist);
         _settingsLoaded = true;
+    }
+
+    private void EventSearch_Changed(object sender, TextChangedEventArgs e) => UpdateEvents();
+    private void InvestigationSearch_Changed(object sender, TextChangedEventArgs e) => UpdateInvestigation();
+
+    private void UpdateEvents()
+    {
+        if (EventsList is null || EventSearch is null || _latestSnapshot is null) return;
+        string query = EventSearch.Text.Trim();
+        EventsList.ItemsSource = _latestSnapshot.Events.Where(x => x.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private void UpdateInvestigation()
+    {
+        if (InvestigationResult is null || InvestigationSearch is null) return;
+        string query = InvestigationSearch.Text.Trim();
+        if (!System.Net.IPAddress.TryParse(query, out var parsed))
+        {
+            InvestigationResult.Text = LanguageManager.T("یک آدرس IP معتبر وارد کنید.", "Enter a valid IP address.");
+            return;
+        }
+        if (_latestSnapshot is null)
+        {
+            InvestigationResult.Text = LanguageManager.T("اتصال به سرویس برقرار نیست.", "Service is not connected.");
+            return;
+        }
+        string ip = parsed.ToString();
+        var block = _latestSnapshot.Blocks.FirstOrDefault(x => x.Ip == ip);
+        var alert = _latestSnapshot.Alerts.FirstOrDefault(x => x.Ip == ip);
+        var observation = _latestSnapshot.PublicObservations.FirstOrDefault(x => x.Ip == ip);
+        string boundary = parsed.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? @"[0-9.]" : @"[0-9a-fA-F:.]";
+        string pattern = "(?<!" + boundary + ")" + System.Text.RegularExpressions.Regex.Escape(ip) + "(?!" + boundary + ")";
+        var events = _latestSnapshot.Events.Where(x => System.Text.RegularExpressions.Regex.IsMatch(x, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToArray();
+        var lines = new List<string> { ip, "" };
+        lines.Add(block is null ? LanguageManager.T("مسدودی فعال در فهرست سرویس یافت نشد.", "No active managed block found.") :
+            LanguageManager.T($"مسدودی: {block.StatusLabel} | پایان: {block.ExpiresLabel}\nشواهد: {block.Reason}", $"Block: {block.StatusLabel} | Expires: {block.ExpiresLabel}\nEvidence: {block.Reason}"));
+        foreach (var item in new[] { alert, observation }.Where(x => x is not null))
+        {
+            string protocol = item!.Protocol == 17 ? "UDP" : "TCP";
+            lines.Add(LanguageManager.T($"تشخیص: {item.DetectedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} | پروتکل: {protocol} | پورت‌ها: {item.DistinctPorts} | رویدادها: {item.Attempts} | پورت‌های ردشده: {item.DeniedPorts}",
+                $"Detection: {item.DetectedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} | Protocol: {protocol} | Ports: {item.DistinctPorts} | Events: {item.Attempts} | Denied ports: {item.DeniedPorts}"));
+            if (item.FirstObservedUtc is { } first && item.LastObservedUtc is { } last)
+                lines.Add(LanguageManager.T($"بازهٔ شواهد: {first.ToLocalTime():yyyy-MM-dd HH:mm:ss} تا {last.ToLocalTime():yyyy-MM-dd HH:mm:ss}", $"Evidence window: {first.ToLocalTime():yyyy-MM-dd HH:mm:ss} to {last.ToLocalTime():yyyy-MM-dd HH:mm:ss}"));
+            if (item.PacketDropEvents is not null)
+                lines.Add(LanguageManager.T($"رویدادهای WFP: بستهٔ حذف‌شده {item.PacketDropEvents}، اتصال ردشده {item.DeniedConnectionEvents}، اتصال مجاز {item.AllowedConnectionEvents}. این اعداد تعداد تلاش یکتا نیستند.",
+                    $"WFP events: packet drops {item.PacketDropEvents}, denied connections {item.DeniedConnectionEvents}, allowed connections {item.AllowedConnectionEvents}. These are not unique attempts."));
+        }
+        lines.Add("");
+        lines.Add(LanguageManager.T("رویدادهای اخیر مرتبط (حداکثر ۱۰۰ رویداد آخر سرویس):", "Matching recent events (up to the last 100 service events):"));
+        lines.AddRange(events.Length == 0 ? new[] { LanguageManager.T("رویدادی یافت نشد.", "No matching events found.") } : events);
+        InvestigationResult.Text = string.Join(Environment.NewLine, lines);
     }
 
     private void BlocksSelectionChanged(object sender, SelectionChangedEventArgs e) =>
@@ -299,6 +398,13 @@ public partial class MainWindow : Window
 
     private async void SaveSettings_Click(object sender, RoutedEventArgs e)
     {
+        if (!TryOptionalInt(PrivatePortsInput.Text, out int? privatePorts) || !TryOptionalInt(PrivateEventsInput.Text, out int? privateEvents) ||
+            !TryOptionalInt(PrivateDeniedInput.Text, out int? privateDenied) || !TryOptionalInt(PrivateSlowInput.Text, out int? privateSlow) ||
+            !TryOptionalInt(PrivateDurationInput.Text, out int? privateDuration))
+        {
+            MessageBox.Show(LanguageManager.T("مقادیر سیاست داخلی باید خالی یا عدد صحیح باشند.", "Internal policy values must be blank or whole numbers."), "ScanBlocker");
+            return;
+        }
         if (!int.TryParse(PortsInput.Text, out int ports) || !int.TryParse(AttemptsInput.Text, out int attempts) ||
             !int.TryParse(DeniedInput.Text, out int denied) || !int.TryParse(WindowInput.Text, out int window) ||
             (InfiniteBlockInput.IsChecked != true && !int.TryParse(DurationInput.Text, out _)))
@@ -315,8 +421,12 @@ public partial class MainWindow : Window
         var settings = new ControlSettings
         {
             DistinctPorts = ports, MinimumAttempts = attempts, MinimumDeniedPorts = denied,
-            WindowSeconds = window, BlockMinutes = InfiniteBlockInput.IsChecked == true
+            WindowSeconds = window, ObserveOnly = ObserveOnlyInput.IsChecked == true,
+            AutoBlockUdp = AutoBlockUdpInput.IsChecked == true, AutoBlockIpv6 = AutoBlockIpv6Input.IsChecked == true,
+            BlockMinutes = InfiniteBlockInput.IsChecked == true
                 ? 0 : int.Parse(DurationInput.Text),
+            PrivateDistinctPorts = privatePorts, PrivateMinimumAttempts = privateEvents, PrivateMinimumDeniedPorts = privateDenied,
+            PrivateSlowWindowSeconds = privateSlow, PrivateBlockMinutes = privateDuration,
             Whitelist = WhitelistInput.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(x => x.Trim()).Where(x => x.Length > 0).ToList()
         };
@@ -328,6 +438,15 @@ public partial class MainWindow : Window
             MessageBox.Show(LanguageManager.T("سیاست ذخیره شد و سرویس آن را اعمال کرد.", "The policy was saved and applied."), "ScanBlocker");
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, LanguageManager.T("خطای ذخیرهٔ سیاست", "Policy save error")); }
+    }
+
+    private static bool TryOptionalInt(string text, out int? result)
+    {
+        result = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (!int.TryParse(text, out int value)) return false;
+        result = value;
+        return true;
     }
 
     private async void Unblock_Click(object sender, RoutedEventArgs e)

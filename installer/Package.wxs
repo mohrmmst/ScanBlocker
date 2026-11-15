@@ -1,5 +1,5 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="1.0.11"
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="1.1.3"
            UpgradeCode="ac68c7a5-0dbd-4c8e-a4f7-45d766677cdf" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of ScanBlocker is already installed." />
     <MediaTemplate EmbedCab="yes" />
@@ -14,7 +14,9 @@
             <File Id="ServiceFile" Source="$(var.PayloadRoot)\service\ScanBlocker.Service.exe" KeyPath="yes" />
             <ServiceInstall Id="DefenderInstall" Name="ScanBlockerDefender"
                             DisplayName="ScanBlocker Defender" Description="Monitors inbound scan activity and manages temporary firewall blocks."
-                            Type="ownProcess" Start="auto" Account="LocalSystem" ErrorControl="normal">
+                             Type="ownProcess" Start="auto" Account="LocalSystem" ErrorControl="normal">
+              <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart"
+                                  ThirdFailureActionType="restart" RestartServiceDelayInSeconds="5" ResetPeriodInDays="1" />
             </ServiceInstall>
             <ServiceControl Id="DefenderControl" Name="ScanBlockerDefender" Start="install" Stop="both"
                             Remove="uninstall" Wait="yes" />

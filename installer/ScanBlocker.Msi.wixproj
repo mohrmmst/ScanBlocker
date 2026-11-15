@@ -2,8 +2,11 @@
   <PropertyGroup>
     <OutputType>Package</OutputType>
     <Platform>x64</Platform>
-    <OutputName>ScanBlocker-1.0.11-x64</OutputName>
+    <OutputName>ScanBlocker-1.1.3-x64</OutputName>
     <DefineConstants>PayloadRoot=$(MSBuildThisFileDirectory)payload</DefineConstants>
     <DebugType>none</DebugType>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="6.0.2" />
+  </ItemGroup>
 </Project>

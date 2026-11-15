@@ -36,17 +36,27 @@ internal static class Program
         _handle = RegisterServiceCtrlHandler(ServiceName, ControlCallback);
         if (_handle == IntPtr.Zero) return;
         Report(StartPending, 0);
+        uint exitCode = 0;
         try
         {
             var service = new DefenderService();
             Report(Running, 0);
             service.RunAsync(Shutdown.Token).GetAwaiter().GetResult();
+            if (!Shutdown.IsCancellationRequested) exitCode = 1067;
         }
+        catch (OperationCanceledException) when (Shutdown.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            exitCode = 1067;
             DefenderService.Log("Service stopped after error: " + ex);
         }
-        finally { Report(Stopped, 0); }
+        finally
+        {
+            // A fatal worker failure is not a successful service stop. Let SCM
+            // apply its configured recovery actions, including repeated failures.
+            if (exitCode != 0) Environment.Exit((int)exitCode);
+            Report(Stopped, 0);
+        }
     }
 
     private static void HandleControl(uint control)

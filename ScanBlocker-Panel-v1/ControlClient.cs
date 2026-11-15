@@ -16,6 +16,14 @@ public sealed class ControlSettings
     public int MinimumDeniedPorts { get; set; }
     public int WindowSeconds { get; set; }
     public int BlockMinutes { get; set; }
+    public bool ObserveOnly { get; set; }
+    public bool AutoBlockUdp { get; set; }
+    public bool AutoBlockIpv6 { get; set; }
+    public int? PrivateDistinctPorts { get; set; }
+    public int? PrivateMinimumAttempts { get; set; }
+    public int? PrivateMinimumDeniedPorts { get; set; }
+    public int? PrivateSlowWindowSeconds { get; set; }
+    public int? PrivateBlockMinutes { get; set; }
     public List<string> Whitelist { get; set; } = [];
 }
 
@@ -26,6 +34,12 @@ public sealed class ControlAlert
     public int DistinctPorts { get; set; }
     public int Attempts { get; set; }
     public int DeniedPorts { get; set; }
+    public DateTimeOffset? FirstObservedUtc { get; set; }
+    public DateTimeOffset? LastObservedUtc { get; set; }
+    public int? PacketDropEvents { get; set; }
+    public int? DeniedConnectionEvents { get; set; }
+    public int? AllowedConnectionEvents { get; set; }
+    public int Protocol { get; set; } = 6;
 }
 
 public sealed class ControlBlock
@@ -41,14 +55,25 @@ public sealed class ControlBlock
     public string StatusLabel => Pending ? LanguageManager.T("در انتظار پاک‌سازی", "Cleanup pending") : LanguageManager.T("فعال", "Active");
 }
 
+public sealed record ControlPolicyCapacity(string Name, int Sources, int Events, int Buckets, long Drops, string LastReason);
+
 public sealed class ControlSnapshot
 {
     public string Health { get; set; } = "";
     public DateTimeOffset LastPollUtc { get; set; }
     public string LastError { get; set; } = "";
+    public int? PacketCaptureInterfaces { get; set; }
+    public int? PacketCaptureFailures { get; set; }
+    public long? PacketCaptureParsed { get; set; }
+    public long? PacketCaptureDropped { get; set; }
+    public long? OutboundFlowRecords { get; set; }
+    public long? KnownResponseEvents { get; set; }
+    public long OutboundFlowDrops { get; set; }
+    public List<ControlPolicyCapacity> PolicyCapacity { get; set; } = [];
     public ControlSettings Settings { get; set; } = new();
     public List<ControlBlock> Blocks { get; set; } = [];
     public List<ControlAlert> Alerts { get; set; } = [];
+    public List<ControlAlert> PublicObservations { get; set; } = [];
     public List<string> Events { get; set; } = [];
 }
 
@@ -88,7 +113,7 @@ internal static class ControlClient
         await pipe.FlushAsync(timeout.Token);
         await pipe.ReadExactlyAsync(header, timeout.Token);
         int length = BinaryPrimitives.ReadInt32LittleEndian(header);
-        if (length is < 1 or > 65536) throw new InvalidDataException("Invalid service response length.");
+        if (length is < 1 or > 262144) throw new InvalidDataException("Invalid service response length.");
         byte[] response = new byte[length];
         await pipe.ReadExactlyAsync(response, timeout.Token);
         return JsonSerializer.Deserialize<ControlResponse>(response, Json)

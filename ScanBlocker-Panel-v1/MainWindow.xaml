@@ -123,6 +123,7 @@
                     <Button x:Name="DashboardNav" Content="{DynamicResource Loc1}" Tag="dashboard" Style="{StaticResource SidebarButton}" Click="Navigate"/>
                     <Button x:Name="BlocksNav" Content="{DynamicResource Loc2}" Tag="blocks" Style="{StaticResource SidebarButton}" Click="Navigate"/>
                     <Button x:Name="AlertsNav" Content="{DynamicResource Loc3}" Tag="alerts" Style="{StaticResource SidebarButton}" Click="Navigate"/>
+                    <Button x:Name="InvestigationNav" Content="بررسی IP" Tag="investigation" Style="{StaticResource SidebarButton}" Click="Navigate"/>
                     <Button x:Name="EventsNav" Content="{DynamicResource Loc4}" Tag="events" Style="{StaticResource SidebarButton}" Click="Navigate"/>
                     <Button x:Name="SettingsNav" Content="{DynamicResource Loc5}" Tag="settings" Style="{StaticResource SidebarButton}" Click="Navigate"/>
                 </StackPanel>
@@ -169,6 +170,7 @@
                             <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="{DynamicResource Loc24}" FontSize="17" FontWeight="SemiBold"/><TextBlock x:Name="AlertsSummary" Text="—" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Accent}"/></StackPanel></Border>
                             <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="{DynamicResource Loc25}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
                                 <TextBlock x:Name="ErrorText" Text="—" TextWrapping="Wrap" Foreground="#B74337" Margin="0,13,0,0"/>
+                                <TextBlock x:Name="PacketCaptureText" Text="—" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0"/>
                                 <TextBlock x:Name="ConnectionHelp" Text="{DynamicResource Loc26}"
                                            TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0" Visibility="Collapsed"/>
                             </StackPanel></Border>
@@ -194,9 +196,16 @@
                     </Border>
                 </Grid>
                 <Grid x:Name="EventsPage" Visibility="Collapsed">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <TextBlock Text="{DynamicResource Loc30}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource Ink}" Margin="0,0,0,18"/>
-                    <Border Grid.Row="1" Style="{StaticResource Card}"><ListBox x:Name="EventsList" BorderThickness="0" FontFamily="Consolas" FontSize="13" FlowDirection="LeftToRight"/></Border>
+                    <TextBox x:Name="EventSearch" Grid.Row="1" Margin="0,0,0,12" TextChanged="EventSearch_Changed" ToolTip="Search"/>
+                    <Border Grid.Row="2" Style="{StaticResource Card}"><ListBox x:Name="EventsList" BorderThickness="0" FontFamily="Consolas" FontSize="13" FlowDirection="LeftToRight"/></Border>
+                </Grid>
+                <Grid x:Name="InvestigationPage" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,18"><TextBlock x:Name="InvestigationTitle" FontSize="24" FontWeight="Bold"/><TextBlock x:Name="InvestigationSubtitle" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" TextWrapping="Wrap"/></StackPanel>
+                    <TextBox x:Name="InvestigationSearch" Grid.Row="1" Margin="0,0,0,12" FlowDirection="LeftToRight" TextChanged="InvestigationSearch_Changed"/>
+                    <Border Grid.Row="2" Style="{StaticResource Card}"><ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="InvestigationResult" TextWrapping="Wrap" FontSize="14"/></ScrollViewer></Border>
                 </Grid>
                 <Grid x:Name="AlertsPage" Visibility="Collapsed">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -220,6 +229,16 @@
                             <TextBlock Text="{DynamicResource Loc36}"/><TextBox x:Name="AttemptsInput" Margin="0,5,0,12"/>
                             <TextBlock Text="{DynamicResource Loc37}"/><TextBox x:Name="DeniedInput" Margin="0,5,0,12"/>
                             <TextBlock Text="{DynamicResource Loc38}"/><TextBox x:Name="WindowInput" Margin="0,5,0,12"/>
+                            <CheckBox x:Name="ObserveOnlyInput" Content="{DynamicResource LocObserveOnly}" Margin="0,3,0,12"/>
+                            <CheckBox x:Name="AutoBlockUdpInput" Margin="0,3,0,12"/>
+                            <CheckBox x:Name="AutoBlockIpv6Input" Margin="0,3,0,12"/>
+                            <TextBlock x:Name="PrivatePolicyTitle" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,4"/>
+                            <TextBlock x:Name="PrivatePolicyHelp" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <TextBlock x:Name="PrivatePortsLabel"/><TextBox x:Name="PrivatePortsInput" Margin="0,5,0,12"/>
+                            <TextBlock x:Name="PrivateEventsLabel"/><TextBox x:Name="PrivateEventsInput" Margin="0,5,0,12"/>
+                            <TextBlock x:Name="PrivateDeniedLabel"/><TextBox x:Name="PrivateDeniedInput" Margin="0,5,0,12"/>
+                            <TextBlock x:Name="PrivateSlowLabel"/><TextBox x:Name="PrivateSlowInput" Margin="0,5,0,12"/>
+                            <TextBlock x:Name="PrivateDurationLabel"/><TextBox x:Name="PrivateDurationInput" Margin="0,5,0,16"/>
                             <TextBlock Text="{DynamicResource Loc39}"/><TextBox x:Name="DurationInput" Margin="0,5,0,7"/>
                             <CheckBox x:Name="InfiniteBlockInput" Content="{DynamicResource Loc40}" Checked="InfiniteBlockChanged" Unchecked="InfiniteBlockChanged" Margin="0,0,0,12"/>
                             <TextBlock Text="{DynamicResource Loc41}"/><TextBox x:Name="WhitelistInput" Height="110" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,5,0,14"/>

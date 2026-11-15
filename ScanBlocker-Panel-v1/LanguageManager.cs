@@ -42,7 +42,7 @@ internal static class LanguageManager
         ("IP داخلی فقط پس از تأیید شما مسدود می‌شود.", "Internal IPs are blocked only after your approval."),
         ("برای کاهش خطای تشخیص، هر سه آستانه باید هم‌زمان برقرار شوند.", "All three thresholds must be met to reduce false detections."),
         ("تعداد پورت متمایز (۱۰ تا ۵۰۰)", "Distinct ports (10–500)"),
-        ("حداقل تلاش اتصال (۲۰ تا ۱۰۰۰۰)", "Minimum connection attempts (20–10000)"),
+        ("حداقل رویداد ثبت‌شده (۲۰ تا ۱۰۰۰۰)", "Minimum recorded events (20–10000)"),
         ("حداقل پورت ردشده (۳ تا ۵۰۰)", "Minimum denied ports (3–500)"),
         ("بازهٔ مشاهده، ثانیه (۱۰ تا ۱۲۰)", "Observation window, seconds (10–120)"),
         ("مدت مسدودی، دقیقه (از ۱ دقیقه)", "Block duration, minutes (minimum 1)"),
@@ -53,6 +53,6 @@ internal static class LanguageManager
     public static bool English { get; private set; }
     public static void Load() { try { English = File.Exists(PathName) && File.ReadAllText(PathName).Trim() == "en"; } catch (IOException) { } catch (UnauthorizedAccessException) { } Apply(); }
     public static void Toggle() { English = !English; Apply(); try { Directory.CreateDirectory(Path.GetDirectoryName(PathName)!); File.WriteAllText(PathName, English ? "en" : "fa"); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
-    private static void Apply() { for (int i=0; i<Texts.Length; i++) Application.Current.Resources["Loc"+i] = English ? Texts[i].En : Texts[i].Fa; Application.Current.Resources["LocAllow"] = English ? "Allow selected IP" : "افزودن IP به فهرست مجاز"; }
+    private static void Apply() { for (int i=0; i<Texts.Length; i++) Application.Current.Resources["Loc"+i] = English ? Texts[i].En : Texts[i].Fa; Application.Current.Resources["LocAllow"] = English ? "Allow selected IP" : "افزودن IP به فهرست مجاز"; Application.Current.Resources["LocObserveOnly"] = English ? "Observation mode: record public scans without automatic blocking" : "حالت مشاهده: ثبت اسکن عمومی بدون مسدودی خودکار"; }
     public static string T(string fa, string en) => English ? en : fa;
 }

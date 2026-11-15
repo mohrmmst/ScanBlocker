@@ -29,10 +29,23 @@ public sealed class DefenderSnapshot
     public DefenderSettings Settings { get; set; } = new();
     public List<ManagedBlock> Blocks { get; set; } = [];
     public List<PrivateScanAlert> Alerts { get; set; } = [];
+    public List<PrivateScanAlert> PublicObservations { get; set; } = [];
     public List<string> Events { get; set; } = [];
+    public int PacketCaptureInterfaces { get; set; }
+    public int PacketCaptureFailures { get; set; }
+    public long PacketCaptureParsed { get; set; }
+    public long PacketCaptureDropped { get; set; }
+    public long OutboundFlowRecords { get; set; }
+    public long KnownResponseEvents { get; set; }
+    public long OutboundFlowDrops { get; set; }
+    public List<PolicyCapacity> PolicyCapacity { get; set; } = [];
 }
 
-public sealed record PrivateScanAlert(string Ip, DateTimeOffset DetectedUtc, int DistinctPorts, int Attempts, int DeniedPorts);
+public sealed record PolicyCapacity(string Name, int Sources, int Events, int Buckets, long Drops, string LastReason);
+
+public sealed record PrivateScanAlert(string Ip, DateTimeOffset DetectedUtc, int DistinctPorts, int Attempts, int DeniedPorts,
+    DateTimeOffset? FirstObservedUtc = null, DateTimeOffset? LastObservedUtc = null,
+    int? PacketDropEvents = null, int? DeniedConnectionEvents = null, int? AllowedConnectionEvents = null, int Protocol = 6);
 
 public sealed class PanelRequest
 {
@@ -61,42 +74,58 @@ public sealed class DefenderService
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly List<string> _events = [];
+    private readonly object _eventsLock = new();
+    private static readonly object LogLock = new();
+    private readonly Ipv4PacketCapture _packetCapture = new();
+    private readonly OutboundFlowTracker _outboundFlows = new();
+    private readonly Dictionary<string, DateTimeOffset> _packetSampleTimes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PrivateScanAlert> _observedPublic = new(StringComparer.Ordinal);
     private Dictionary<string, ManagedBlock> _blocks = new(StringComparer.Ordinal);
     private Dictionary<string, PrivateScanAlert> _alerts = new(StringComparer.Ordinal);
     private DefenderSettings _settings = new();
     private ScanPolicy _policy = new(new DefenderSettings());
+    private ScanPolicy _publicSlowPolicy = new(new DefenderSettings(), 900);
+    private ScanPolicy _privateFastPolicy = new(new DefenderSettings());
     private ScanPolicy _privateSlowPolicy = new(new DefenderSettings(), 900);
     private long _lastRecordId;
     private DateTimeOffset _lastPoll;
     private string _error = "";
+    private string _auditError = "";
+    private bool _eventBatchLimitReached;
+    private DateTimeOffset _nextAuditRetry;
 
     public async Task RunAsync(CancellationToken ct)
     {
         Directory.CreateDirectory(DataDir);
+        RestoreRecentEvents();
         _settings = Load<DefenderSettings>(SettingsPath) ?? new DefenderSettings();
         _settings.Validate();
         _blocks = Load<Dictionary<string, ManagedBlock>>(StatePath) ?? new(StringComparer.Ordinal);
         _alerts = Load<Dictionary<string, PrivateScanAlert>>(AlertsPath) ?? new(StringComparer.Ordinal);
-        _policy = new ScanPolicy(_settings);
-        _privateSlowPolicy = new ScanPolicy(_settings, 900);
+        ResetPolicies();
         try
         {
             await EnableAuditingAsync(ct);
             AddEvent("Service started with WFP Security auditing enabled.");
         }
-        catch (Exception ex) { SetError("WFP auditing: " + ex.Message); }
+        catch (Exception ex) { _auditError = "WFP auditing: " + ex.Message; SetError(_auditError); }
         try
         {
             _lastRecordId = GetLatestRecordId();
-            foreach (var item in ReadEvents(0, ct, recentOnly: true).OrderBy(x => x.RecordId))
-                if (item.RecordId <= _lastRecordId && IPAddress.TryParse(item.Source, out var source) && ScanPolicy.IsPrivateIpv4(source))
+            foreach (var item in ReadEvents(0, ct, recentOnly: true, recentSeconds: _settings.PrivateSlowWindowSeconds ?? 900).OrderBy(x => x.RecordId))
+            {
+                if (item.RecordId > _lastRecordId) continue;
+                if (item.IsOutbound) { _outboundFlows.ObserveOutbound(item); continue; }
+                if (_outboundFlows.IsKnownResponse(item)) continue;
+                if (IPAddress.TryParse(item.Source, out var source) && ScanPolicy.IsPrivateAddress(source))
                 {
                     var finding = _privateSlowPolicy.Observe(item);
                     if (finding is not null) RecordPrivateAlert(finding);
                 }
+            }
         }
         catch (Exception ex) { SetError("Event log startup: " + ex.Message); }
-        await Task.WhenAll(PollLoopAsync(ct), PipeLoopAsync(ct));
+        await WorkerSupervisor.RunAsync([PollLoopAsync, PipeLoopAsync, _packetCapture.RunAsync], ct);
     }
 
     private async Task PollLoopAsync(CancellationToken ct)
@@ -104,38 +133,87 @@ public sealed class DefenderService
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         do
         {
+            bool pollSucceeded = false;
             try
             {
+                if (_auditError.Length != 0 && DateTimeOffset.UtcNow >= _nextAuditRetry)
+                {
+                    _nextAuditRetry = DateTimeOffset.UtcNow.AddMinutes(1);
+                    try
+                    {
+                        await EnableAuditingAsync(ct);
+                        _auditError = "";
+                        AddEvent("WFP auditing recovered.");
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                    catch (Exception ex) { _auditError = "WFP auditing: " + ex.Message; }
+                }
+                // Event Log I/O must not prevent the panel from reading status.
+                List<TrafficEvent> incoming = [];
+                Exception? readError = null;
+                try { incoming = ReadEvents(_lastRecordId, ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) { readError = ex; }
                 await _gate.WaitAsync(ct);
                 try
                 {
                     await ReconcilePendingAsync(ct);
                     await ExpireAsync(ct);
-                    var incoming = ReadEvents(_lastRecordId, ct);
+                    DrainPacketSamples();
+                    // Firewall expiration still runs when the Security log is unavailable.
+                    if (readError is not null) throw new IOException("Security event log: " + readError.Message, readError);
+                    bool limitReached = EventBatchHealth.MayBeBacklogged(incoming.Count);
+                    if (limitReached != _eventBatchLimitReached)
+                        AddEvent(limitReached ? "WARNING Event log batch limit reached; monitoring may be delayed." : "Event log batch size returned below the limit.");
+                    _eventBatchLimitReached = limitReached;
                     foreach (var item in incoming.OrderBy(x => x.RecordId))
                     {
                         if (item.RecordId <= _lastRecordId) continue;
                         _lastRecordId = item.RecordId;
-                        if (_blocks.ContainsKey(item.Source)) continue;
-                        var finding = _policy.Observe(item);
-                        if (IPAddress.TryParse(item.Source, out var source) && ScanPolicy.IsPrivateIpv4(source))
-                            finding ??= _privateSlowPolicy.Observe(item);
+                        if (item.IsOutbound) { _outboundFlows.ObserveOutbound(item); continue; }
+                        if (_outboundFlows.IsKnownResponse(item)) continue;
+                        bool parsedSource = IPAddress.TryParse(item.Source, out var source);
+                        if (parsedSource && _blocks.ContainsKey(source!.ToString())) continue;
+                        bool privateSource = parsedSource && ScanPolicy.IsPrivateAddress(source!);
+                        ScanFinding? slowPublicFinding = null;
+                        ScanFinding? finding;
+                        if (privateSource) finding = ScanPolicyWindows.ObservePrivate(_privateFastPolicy, _privateSlowPolicy, item);
+                        else
+                        {
+                            finding = _policy.Observe(item);
+                            slowPublicFinding = _publicSlowPolicy.Observe(item);
+                        }
                         if (finding is not null)
                         {
-                            if (IPAddress.TryParse(finding.Ip, out var address) && ScanPolicy.IsPrivateIpv4(address))
+                            if (IPAddress.TryParse(finding.Ip, out var address) && ScanPolicy.IsPrivateAddress(address))
                                 RecordPrivateAlert(finding);
+                            else if (ScanEnforcement.PublicAction(_settings, finding) == PublicScanAction.Observe) RecordPublicObservation(finding);
                             else await BlockAsync(finding, ct);
                         }
+                        else if (slowPublicFinding is not null) RecordPublicObservation(slowPublicFinding);
                     }
                     _policy.Sweep(DateTimeOffset.UtcNow);
+                    _publicSlowPolicy.Sweep(DateTimeOffset.UtcNow);
+                    _privateFastPolicy.Sweep(DateTimeOffset.UtcNow);
                     _privateSlowPolicy.Sweep(DateTimeOffset.UtcNow);
+                    _outboundFlows.Sweep(DateTimeOffset.UtcNow);
+                    foreach (var ip in _observedPublic.Where(x => x.Value.DetectedUtc < DateTimeOffset.UtcNow.AddMinutes(-15)).Select(x => x.Key).ToArray())
+                        _observedPublic.Remove(ip);
                     _lastPoll = DateTimeOffset.UtcNow;
-                    if (!_error.StartsWith("WFP auditing:", StringComparison.Ordinal)) _error = "";
+                    _error = "";
+                    pollSucceeded = true;
                 }
                 finally { _gate.Release(); }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex) { SetError("Monitoring: " + ex.Message); }
+            // Drain full batches promptly instead of waiting five seconds per batch.
+            if (pollSucceeded && _eventBatchLimitReached)
+            {
+                try { await Task.Delay(100, ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+                continue;
+            }
             try { if (!await timer.WaitForNextTickAsync(ct)) break; }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
         } while (!ct.IsCancellationRequested);
@@ -153,6 +231,20 @@ public sealed class DefenderService
         }
     }
 
+    private void DrainPacketSamples()
+    {
+        var now = DateTimeOffset.UtcNow;
+        while (_packetCapture.TryTake(out var sample))
+        {
+            string key = sample.Source + "/" + sample.Pattern;
+            if (_packetSampleTimes.TryGetValue(key, out var previous) && (now - previous).TotalSeconds < 60) continue;
+            if (_packetSampleTimes.Count >= 1000)
+                _packetSampleTimes.Remove(_packetSampleTimes.MinBy(x => x.Value).Key);
+            _packetSampleTimes[key] = now;
+            AddEvent($"PACKET OBSERVATION {sample.Source} -> port {sample.DestinationPort}: TCP {sample.Pattern} flags 0x{sample.Flags:X2}; no automatic block");
+        }
+    }
+
     private async Task ExpireAsync(CancellationToken ct)
     {
         foreach (var block in _blocks.Values.Where(x => x.ExpiresUtc <= DateTimeOffset.UtcNow).ToArray())
@@ -163,23 +255,37 @@ public sealed class DefenderService
     {
         var now = DateTimeOffset.UtcNow;
         if (_alerts.TryGetValue(finding.Ip, out var previous) && (now - previous.DetectedUtc).TotalSeconds < 60) return;
-        _alerts[finding.Ip] = new PrivateScanAlert(finding.Ip, now, finding.DistinctPorts, finding.Attempts, finding.DeniedPorts);
+        _alerts[finding.Ip] = ToAlert(finding, now);
         if (_alerts.Count > 100) _alerts.Remove(_alerts.MinBy(x => x.Value.DetectedUtc).Key);
         Save(AlertsPath, _alerts);
-        AddEvent($"PRIVATE SCAN ALERT {finding.Ip}: {finding.DistinctPorts} ports, {finding.Attempts} attempts, {finding.DeniedPorts} denied ports");
+        AddEvent($"PRIVATE SCAN ALERT {finding.Ip}: protocol {finding.Protocol}, {finding.DistinctPorts} ports, {finding.Attempts} events, {finding.DeniedPorts} denied ports");
     }
+
+    private void RecordPublicObservation(ScanFinding finding)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (_observedPublic.TryGetValue(finding.Ip, out var previous) && (now - previous.DetectedUtc).TotalSeconds < 60) return;
+        _observedPublic[finding.Ip] = ToAlert(finding, now);
+        if (_observedPublic.Count > 2000) _observedPublic.Remove(_observedPublic.MinBy(x => x.Value.DetectedUtc).Key);
+        AddEvent($"OBSERVE PUBLIC SCAN {finding.Ip}: protocol {finding.Protocol}, {finding.DistinctPorts} ports, {finding.Attempts} events, {finding.DeniedPorts} denied ports; no automatic block");
+    }
+
+    private static PrivateScanAlert ToAlert(ScanFinding finding, DateTimeOffset now) => new(
+        finding.Ip, now, finding.DistinctPorts, finding.Attempts, finding.DeniedPorts,
+        finding.FirstObservedUtc, finding.LastObservedUtc, finding.PacketDropEvents,
+        finding.DeniedConnectionEvents, finding.AllowedConnectionEvents, finding.Protocol);
 
     private async Task BlockAsync(ScanFinding finding, CancellationToken ct, bool manualPrivate = false)
     {
         if (!IPAddress.TryParse(finding.Ip, out var ip) ||
-            !(ScanPolicy.IsPublicIpv4(ip) || manualPrivate && ScanPolicy.IsPrivateIpv4(ip)) ||
+            !(ScanPolicy.IsPublicAddress(ip) || manualPrivate && ScanPolicy.IsPrivateAddress(ip)) ||
             _settings.Whitelist.Any(x => IpRange.TryParse(x, out var range) && range.Contains(ip)))
             throw new InvalidOperationException("The address is not eligible for blocking.");
         var block = new ManagedBlock
         {
             Ip = ip.ToString(), Id = Guid.NewGuid(), CreatedUtc = DateTimeOffset.UtcNow,
-            ExpiresUtc = BlockExpiry.FromMinutes(DateTimeOffset.UtcNow, _settings.BlockMinutes),
-            Reason = $"{finding.DistinctPorts} ports, {finding.Attempts} attempts, {finding.DeniedPorts} denied ports",
+            ExpiresUtc = BlockExpiry.FromMinutes(DateTimeOffset.UtcNow, manualPrivate ? _settings.PrivateBlockMinutes ?? _settings.BlockMinutes : _settings.BlockMinutes),
+            Reason = $"{(finding.Protocol == 17 ? "UDP" : "TCP")}: {finding.DistinctPorts} ports, {finding.Attempts} events, {finding.DeniedPorts} denied ports",
             Pending = true
         };
         string rule = "ScanBlocker.Block." + block.Id.ToString("N");
@@ -223,6 +329,10 @@ public sealed class DefenderService
         await RemoveRuleAsync(block, ct);
         _blocks.Remove(block.Ip);
         Save(StatePath, _blocks);
+        _policy.Forget(block.Ip);
+        _publicSlowPolicy.Forget(block.Ip);
+        _privateFastPolicy.Forget(block.Ip);
+        _privateSlowPolicy.Forget(block.Ip);
         AddEvent("UNBLOCK " + block.Ip);
     }
 
@@ -250,15 +360,15 @@ public sealed class DefenderService
         return last?.RecordId ?? 0;
     }
 
-    private static List<TrafficEvent> ReadEvents(long afterId, CancellationToken ct, bool recentOnly = false)
+    private static List<TrafficEvent> ReadEvents(long afterId, CancellationToken ct, bool recentOnly = false, int recentSeconds = 900)
     {
         string filter = "*[System[(" + ScanEventFilter + ") and EventRecordID > " +
             afterId.ToString(System.Globalization.CultureInfo.InvariantCulture) +
-            (recentOnly ? " and TimeCreated[timediff(@SystemTime) <= 900000]" : "") + "]]";
+            (recentOnly ? " and TimeCreated[timediff(@SystemTime) <= " + (recentSeconds * 1000).ToString(System.Globalization.CultureInfo.InvariantCulture) + "]" : "") + "]]";
         var query = new EventLogQuery("Security", PathType.LogName, filter) { ReverseDirection = recentOnly };
         using var reader = new EventLogReader(query);
         var result = new List<TrafficEvent>();
-        for (int count = 0; count < 5000; count++)
+        for (int count = 0; count < EventBatchHealth.BatchLimit; count++)
         {
             ct.ThrowIfCancellationRequested();
             using var record = reader.ReadEvent();
@@ -277,14 +387,20 @@ public sealed class DefenderService
             }
             catch (System.Xml.XmlException) { /* Record ID still advances. */ }
             string source = fields.GetValueOrDefault("SourceAddress") ?? "";
+            string destination = fields.GetValueOrDefault("DestAddress") ?? "";
+            int sourcePort = int.TryParse(fields.GetValueOrDefault("SourcePort"), out int parsedSourcePort) ? parsedSourcePort : 0;
             int port = int.TryParse(fields.GetValueOrDefault("DestPort"), out int parsedPort) ? parsedPort : 0;
             string direction = fields.GetValueOrDefault("Direction") ?? "";
             string protocol = fields.GetValueOrDefault("Protocol") ?? "";
-            if (direction != "%%14592" && !direction.Contains("Inbound", StringComparison.OrdinalIgnoreCase) ||
-                protocol is not ("6" or "TCP"))
+            int protocolNumber = protocol.Equals("TCP", StringComparison.OrdinalIgnoreCase) ? 6 :
+                protocol.Equals("UDP", StringComparison.OrdinalIgnoreCase) ? 17 :
+                int.TryParse(protocol, out int number) ? number : 0;
+            bool inbound = direction == "%%14592" || direction.Equals("Inbound", StringComparison.OrdinalIgnoreCase);
+            bool outbound = direction == "%%14593" || direction.Equals("Outbound", StringComparison.OrdinalIgnoreCase);
+            if ((!inbound && !outbound) || protocolNumber is not (6 or 17))
                 port = 0;
             result.Add(new TrafficEvent(id, new DateTimeOffset(record.TimeCreated ?? DateTime.UtcNow),
-                source, port, record.Id));
+                source, port, record.Id, protocolNumber, sourcePort, destination, outbound));
         }
         return result;
     }
@@ -402,7 +518,7 @@ public sealed class DefenderService
         PanelRequest? request = JsonSerializer.Deserialize<PanelRequest>(payload, Json);
         PanelResponse response = await HandleAsync(request, timeout.Token);
         byte[] serialized = JsonSerializer.SerializeToUtf8Bytes(response, Json);
-        if (serialized.Length > 65536) throw new IOException("Response exceeds pipe limit.");
+        if (serialized.Length > 262144) throw new IOException("Response exceeds pipe limit.");
         BinaryPrimitives.WriteInt32LittleEndian(header, serialized.Length);
         await stream.WriteAsync(header, timeout.Token);
         await stream.WriteAsync(serialized, timeout.Token);
@@ -421,8 +537,7 @@ public sealed class DefenderService
                     request.Settings.Validate();
                     Save(SettingsPath, request.Settings);
                     _settings = request.Settings;
-                    _policy = new ScanPolicy(_settings);
-                    _privateSlowPolicy = new ScanPolicy(_settings, 900);
+                    ResetPolicies();
                     AddEvent("Detection settings updated.");
                     return new PanelResponse { Success = true, Snapshot = Snapshot() };
                 case "unblock" when request.Ip is not null && _blocks.TryGetValue(request.Ip, out var block):
@@ -432,15 +547,14 @@ public sealed class DefenderService
                     var updatedSettings = PrivateAllowlist.Add(_settings, allowedAlert.Ip);
                     Save(SettingsPath, updatedSettings);
                     _settings = updatedSettings;
-                    _policy = new ScanPolicy(_settings);
-                    _privateSlowPolicy = new ScanPolicy(_settings, 900);
+                    ResetPolicies();
                     _alerts.Remove(allowedAlert.Ip);
                     Save(AlertsPath, _alerts);
                     AddEvent("WHITELIST " + allowedAlert.Ip);
                     return new PanelResponse { Success = true, Snapshot = Snapshot() };
                 case "blockPrivate" when request.Ip is not null && _alerts.TryGetValue(request.Ip, out var alert):
                     if (_blocks.ContainsKey(alert.Ip)) return new PanelResponse { Message = "Address is already blocked." };
-                    await BlockAsync(new ScanFinding(alert.Ip, alert.DistinctPorts, alert.Attempts, alert.DeniedPorts), ct, manualPrivate: true);
+                    await BlockAsync(new ScanFinding(alert.Ip, alert.DistinctPorts, alert.Attempts, alert.DeniedPorts, Protocol: alert.Protocol), ct, manualPrivate: true);
                     _alerts.Remove(alert.Ip);
                     Save(AlertsPath, _alerts);
                     return new PanelResponse { Success = true, Snapshot = Snapshot() };
@@ -451,20 +565,69 @@ public sealed class DefenderService
         finally { _gate.Release(); }
     }
 
+    private void ResetPolicies()
+    {
+        _policy = new ScanPolicy(_settings);
+        _publicSlowPolicy = new ScanPolicy(_settings, 900);
+        var privateSettings = _settings.ForPrivate();
+        _privateFastPolicy = new ScanPolicy(privateSettings);
+        _privateSlowPolicy = new ScanPolicy(privateSettings, _settings.PrivateSlowWindowSeconds ?? 900);
+    }
+
     private DefenderSnapshot Snapshot() => new()
     {
-        Health = _error.Length == 0 ? "Monitoring" : "Degraded",
-        LastError = _error, LastPollUtc = _lastPoll, Settings = _settings,
+        Health = EffectiveError().Length == 0 ? "Monitoring" : "Degraded",
+        LastError = EffectiveError(), LastPollUtc = _lastPoll, Settings = _settings,
+        PacketCaptureInterfaces = _packetCapture.ActiveInterfaces, PacketCaptureFailures = _packetCapture.FailedInterfaces,
+        PacketCaptureParsed = _packetCapture.ParsedPackets, PacketCaptureDropped = _packetCapture.DroppedSamples,
+        OutboundFlowRecords = _outboundFlows.OutboundRecords, KnownResponseEvents = _outboundFlows.MatchedResponses,
+        OutboundFlowDrops = _outboundFlows.CapacityDrops,
+        PolicyCapacity = new[] { ("public fast", _policy), ("public slow", _publicSlowPolicy),
+            ("private fast", _privateFastPolicy), ("private slow", _privateSlowPolicy) }
+            .Select(x => new PolicyCapacity(x.Item1, x.Item2.TrackedSources, x.Item2.TrackedEvents,
+                x.Item2.TrackedBuckets, x.Item2.CapacityDrops, x.Item2.LastCapacityReason)).ToList(),
         Blocks = _blocks.Values.OrderByDescending(x => x.CreatedUtc).Take(100).ToList(),
         Alerts = _alerts.Values.OrderByDescending(x => x.DetectedUtc).Take(100).ToList(),
-        Events = _events.TakeLast(40).Reverse().ToList()
+        PublicObservations = _observedPublic.Values.OrderByDescending(x => x.DetectedUtc).Take(100).ToList(),
+        Events = SnapshotEvents()
     };
+
+    private List<string> SnapshotEvents()
+    {
+        lock (_eventsLock)
+            return _events.TakeLast(100).Reverse().Select(x => x.Length > 300 ? x[..300] : x).ToList();
+    }
+
+    private string EffectiveError()
+    {
+        var error = MonitoringHealth.Error(_auditError, _error, _eventBatchLimitReached);
+        if (error.Length != 0) return error;
+        var cutoff = DateTimeOffset.UtcNow.AddMinutes(-2);
+        if (_outboundFlows.LastCapacityDropUtc >= cutoff)
+            return "Outbound flow capacity limit reached; some responses may not be identified.";
+        return new[] { _policy, _publicSlowPolicy, _privateFastPolicy, _privateSlowPolicy }.Any(x => x.LastCapacityDropUtc >= cutoff)
+            ? "Detection capacity limit reached; some events may be missed." : "";
+    }
+
+    private void RestoreRecentEvents()
+    {
+        try
+        {
+            var path = Path.Combine(DataDir, "service.log");
+            _events.AddRange(RecentEventLog.Read(path));
+        }
+        catch (IOException) { /* History is optional; monitoring must still start. */ }
+        catch (UnauthorizedAccessException) { }
+    }
 
     private void AddEvent(string message)
     {
         string line = $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss}  {message}";
-        _events.Add(line);
-        if (_events.Count > 200) _events.RemoveAt(0);
+        lock (_eventsLock)
+        {
+            _events.Add(line);
+            if (_events.Count > 200) _events.RemoveAt(0);
+        }
         Log(line);
     }
 
@@ -479,7 +642,13 @@ public sealed class DefenderService
         try
         {
             Directory.CreateDirectory(DataDir);
-            File.AppendAllText(Path.Combine(DataDir, "service.log"), message + Environment.NewLine);
+            lock (LogLock)
+            {
+                var path = Path.Combine(DataDir, "service.log");
+                if (File.Exists(path) && new FileInfo(path).Length >= 10 * 1024 * 1024)
+                    File.Move(path, path + ".1", overwrite: true);
+                File.AppendAllText(path, message + Environment.NewLine);
+            }
         }
         catch { /* Logging must not stop firewall cleanup. */ }
     }

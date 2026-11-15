@@ -1,5 +1,5 @@
+param([string]$target = '10.9.0.138')
 $ErrorActionPreference = 'Stop'
-$target = '10.9.0.138'
 $resultPath = Join-Path $PSScriptRoot 'private-block-test-result.json'
 function Invoke-Control([string]$action, [string]$ip) {
     $pipe=[System.IO.Pipes.NamedPipeClientStream]::new('.', 'ScanBlockerControl', [System.IO.Pipes.PipeDirection]::InOut, [System.IO.Pipes.PipeOptions]::None, [System.Security.Principal.TokenImpersonationLevel]::Impersonation)

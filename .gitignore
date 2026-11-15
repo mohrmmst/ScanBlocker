@@ -16,6 +16,8 @@ installer/*.log
 *.log
 tools/*-result.json
 tools/*-diagnostic.json
+tools/health-*.json
+tools/health-*.error.txt
 
 # Local archives and historical backup copies
 *.zip

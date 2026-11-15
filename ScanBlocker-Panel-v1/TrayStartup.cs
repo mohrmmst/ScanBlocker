@@ -20,7 +20,8 @@ internal static class TrayStartup
               "$trigger=New-ScheduledTaskTrigger -AtLogOn; " +
               "$principal=New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-544' -RunLevel Highest; " +
               "$settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero); " +
-              "Register-ScheduledTask -TaskName 'ScanBlockerTray' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null";
+              "Register-ScheduledTask -TaskName 'ScanBlockerTray' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null; " +
+              "Start-ScheduledTask -TaskName 'ScanBlockerTray' -ErrorAction SilentlyContinue";
         try
         {
             var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
