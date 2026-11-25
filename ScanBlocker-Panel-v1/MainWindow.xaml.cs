@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         _notificationTimer.Tick += (_, _) => { _notificationTimer.Stop(); _notificationDisplayed = false; ShowNextNotification(); };
         Closing += (_, e) => { if (!_exitRequested) { e.Cancel = true; Hide(); } };
 
+        AppVersionText.Text = GetApplicationVersion();
         ThemeSelector.SelectedIndex = ThemeManager.ThemeIndex;
         _themeReady = true;
         UpdateModeButton();
@@ -45,6 +46,12 @@ public partial class MainWindow : Window
         _refresh.Tick += async (_, _) => await RefreshAsync();
         Closed += (_, _) => { _refresh.Stop(); _notificationTimer.Stop(); _tray.Visible = false; _tray.Dispose(); };
         SelectNavigation("dashboard");
+    }
+
+    private static string GetApplicationVersion()
+    {
+        var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        return "v" + (version is null ? "?" : $"{version.Major}.{version.Minor}.{version.Build}");
     }
 
     private void ShowPanel() { Show(); WindowState = WindowState.Normal; Activate(); }

@@ -119,6 +119,8 @@
                             <TextBlock Text="SECURITY CONSOLE" FontSize="10" Foreground="{DynamicResource SidebarMuted}"/>
                         </StackPanel>
                     </StackPanel>
+                    <TextBlock x:Name="AppVersionText" Text="v0.1.0" Foreground="{DynamicResource SidebarMuted}" FontSize="11"
+                               HorizontalAlignment="Right" Margin="0,2,12,0"/>
                     <TextBlock Text="{DynamicResource Loc0}" Foreground="{DynamicResource SidebarMuted}" Margin="20,0,0,12" FlowDirection="RightToLeft"/>
                     <Button x:Name="DashboardNav" Content="{DynamicResource Loc1}" Tag="dashboard" Style="{StaticResource SidebarButton}" Click="Navigate"/>
                     <Button x:Name="BlocksNav" Content="{DynamicResource Loc2}" Tag="blocks" Style="{StaticResource SidebarButton}" Click="Navigate"/>
