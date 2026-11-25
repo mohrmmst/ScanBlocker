@@ -40,6 +40,7 @@ public sealed class ControlAlert
     public int? DeniedConnectionEvents { get; set; }
     public int? AllowedConnectionEvents { get; set; }
     public int Protocol { get; set; } = 6;
+    public string DecisionReason { get; set; } = "";
 }
 
 public sealed class ControlBlock

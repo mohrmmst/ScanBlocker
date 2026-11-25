@@ -12,6 +12,8 @@
         <Directory Id="SERVICEDIR" Name="service">
           <Component Id="ServiceComponent" Guid="c869138b-b76f-4c2e-b9ef-b2dbb6140719">
             <File Id="ServiceFile" Source="$(var.PayloadRoot)\service\ScanBlocker.Service.exe" KeyPath="yes" />
+            <File Source="$(var.PayloadRoot)\service\emergency-disarm.ps1" />
+            <File Source="$(var.PayloadRoot)\service\diagnose-health.ps1" />
             <ServiceInstall Id="DefenderInstall" Name="ScanBlockerDefender"
                             DisplayName="ScanBlocker Defender" Description="Monitors inbound scan activity and manages temporary firewall blocks."
                              Type="ownProcess" Start="auto" Account="LocalSystem" ErrorControl="normal">
@@ -42,11 +44,13 @@
     </StandardDirectory>
     <CustomAction Id="RegisterTray" FileRef="PanelFile" ExeCommand="--register-startup" Execute="deferred" Impersonate="no" Return="check" />
     <CustomAction Id="RemoveTray" FileRef="PanelFile" ExeCommand="--remove-startup" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="CleanupBlocks" FileRef="ServiceFile" ExeCommand="--cleanup-uninstall" Execute="deferred" Impersonate="no" Return="check" />
     <CustomAction Id="RollbackTray" FileRef="PanelFile" ExeCommand="--remove-startup" Execute="rollback" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="RollbackTray" Before="RegisterTray" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED" />
       <Custom Action="RegisterTray" After="InstallFiles" Condition="NOT REMOVE" />
       <Custom Action="RemoveTray" Before="RemoveFiles" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="CleanupBlocks" After="StopServices" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
     <Feature Id="MainFeature" Title="ScanBlocker" Level="1">
       <ComponentRef Id="ServiceComponent" />

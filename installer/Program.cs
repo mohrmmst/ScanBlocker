@@ -103,9 +103,9 @@ internal static class Program
         {
             Run("sc.exe", "stop", ServiceName, allowedFailure: true);
             WaitForStop();
-            RemoveOwnedRules();
-            Run("sc.exe", "delete", ServiceName);
         }
+        RemoveOwnedRules();
+        if (ServiceExists()) Run("sc.exe", "delete", ServiceName);
         string shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
             "ScanBlocker.lnk");
         if (File.Exists(shortcut)) File.Delete(shortcut);

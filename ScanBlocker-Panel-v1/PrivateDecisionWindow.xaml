@@ -9,7 +9,7 @@
         <StackPanel Orientation="Horizontal"><Border Width="34" Height="34" CornerRadius="12" Background="{DynamicResource Accent}" Margin="0,0,10,0"><TextBlock Text="!" Foreground="White" FontWeight="Bold" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><TextBlock x:Name="Heading" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/></StackPanel>
         <TextBlock x:Name="Description" Grid.Row="1" Margin="0,12,0,0" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
         <Border Grid.Row="2" Background="{DynamicResource FieldBrush}" BorderBrush="{DynamicResource BorderBrushTheme}" BorderThickness="1" CornerRadius="12" Padding="10" Margin="0,14,0,18">
-            <TextBlock x:Name="AddressText" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" FlowDirection="LeftToRight"/>
+            <TextBlock x:Name="AddressText" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" FlowDirection="LeftToRight"/>
         </Border>
         <UniformGrid Grid.Row="3" Columns="3" Margin="-4,0">
             <Button x:Name="BlockButton" Style="{StaticResource RaisedButton}" FontSize="12" Padding="5,8" Margin="4,0" Click="Block_Click"/>

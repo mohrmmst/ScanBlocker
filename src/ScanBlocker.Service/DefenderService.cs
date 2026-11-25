@@ -45,7 +45,8 @@ public sealed record PolicyCapacity(string Name, int Sources, int Events, int Bu
 
 public sealed record PrivateScanAlert(string Ip, DateTimeOffset DetectedUtc, int DistinctPorts, int Attempts, int DeniedPorts,
     DateTimeOffset? FirstObservedUtc = null, DateTimeOffset? LastObservedUtc = null,
-    int? PacketDropEvents = null, int? DeniedConnectionEvents = null, int? AllowedConnectionEvents = null, int Protocol = 6);
+    int? PacketDropEvents = null, int? DeniedConnectionEvents = null, int? AllowedConnectionEvents = null, int Protocol = 6,
+    string DecisionReason = "");
 
 public sealed class PanelRequest
 {
@@ -187,10 +188,11 @@ public sealed class DefenderService
                         {
                             if (IPAddress.TryParse(finding.Ip, out var address) && ScanPolicy.IsPrivateAddress(address))
                                 RecordPrivateAlert(finding);
-                            else if (TrustedServices.IsTrusted(finding) || ScanEnforcement.PublicAction(_settings, finding) == PublicScanAction.Observe) RecordPublicObservation(finding);
+                            else if (TrustedServices.IsTrusted(finding)) RecordPublicObservation(finding, "trusted-service");
+                            else if (ScanEnforcement.PublicAction(_settings, finding) == PublicScanAction.Observe) RecordPublicObservation(finding, "policy-observe");
                             else await BlockAsync(finding, ct);
                         }
-                        else if (slowPublicFinding is not null) RecordPublicObservation(slowPublicFinding);
+                        else if (slowPublicFinding is not null) RecordPublicObservation(slowPublicFinding, "slow-scan");
                     }
                     _policy.Sweep(DateTimeOffset.UtcNow);
                     _publicSlowPolicy.Sweep(DateTimeOffset.UtcNow);
@@ -255,25 +257,25 @@ public sealed class DefenderService
     {
         var now = DateTimeOffset.UtcNow;
         if (_alerts.TryGetValue(finding.Ip, out var previous) && (now - previous.DetectedUtc).TotalSeconds < 60) return;
-        _alerts[finding.Ip] = ToAlert(finding, now);
+        _alerts[finding.Ip] = ToAlert(finding, now, "private-needs-decision");
         if (_alerts.Count > 100) _alerts.Remove(_alerts.MinBy(x => x.Value.DetectedUtc).Key);
         Save(AlertsPath, _alerts);
         AddEvent($"PRIVATE SCAN ALERT {finding.Ip}: protocol {finding.Protocol}, {finding.DistinctPorts} ports, {finding.Attempts} events, {finding.DeniedPorts} denied ports");
     }
 
-    private void RecordPublicObservation(ScanFinding finding)
+    private void RecordPublicObservation(ScanFinding finding, string reason)
     {
         var now = DateTimeOffset.UtcNow;
         if (_observedPublic.TryGetValue(finding.Ip, out var previous) && (now - previous.DetectedUtc).TotalSeconds < 60) return;
-        _observedPublic[finding.Ip] = ToAlert(finding, now);
+        _observedPublic[finding.Ip] = ToAlert(finding, now, reason);
         if (_observedPublic.Count > 2000) _observedPublic.Remove(_observedPublic.MinBy(x => x.Value.DetectedUtc).Key);
         AddEvent($"OBSERVE PUBLIC SCAN {finding.Ip}: protocol {finding.Protocol}, {finding.DistinctPorts} ports, {finding.Attempts} events, {finding.DeniedPorts} denied ports; no automatic block");
     }
 
-    private static PrivateScanAlert ToAlert(ScanFinding finding, DateTimeOffset now) => new(
+    private static PrivateScanAlert ToAlert(ScanFinding finding, DateTimeOffset now, string reason) => new(
         finding.Ip, now, finding.DistinctPorts, finding.Attempts, finding.DeniedPorts,
         finding.FirstObservedUtc, finding.LastObservedUtc, finding.PacketDropEvents,
-        finding.DeniedConnectionEvents, finding.AllowedConnectionEvents, finding.Protocol);
+        finding.DeniedConnectionEvents, finding.AllowedConnectionEvents, finding.Protocol, reason);
 
     private async Task BlockAsync(ScanFinding finding, CancellationToken ct, bool manualPrivate = false)
     {
@@ -285,7 +287,9 @@ public sealed class DefenderService
         {
             Ip = ip.ToString(), Id = Guid.NewGuid(), CreatedUtc = DateTimeOffset.UtcNow,
             ExpiresUtc = BlockExpiry.FromMinutes(DateTimeOffset.UtcNow, manualPrivate ? _settings.PrivateBlockMinutes ?? _settings.BlockMinutes : _settings.BlockMinutes),
-            Reason = $"{(finding.Protocol == 17 ? "UDP" : "TCP")}: {finding.DistinctPorts} ports, {finding.Attempts} events, {finding.DeniedPorts} denied ports",
+            Reason = $"{(finding.Protocol == 17 ? "UDP" : "TCP")}: {finding.DistinctPorts} ports, {finding.Attempts} events, {finding.DeniedPorts} denied ports; " +
+                (finding.FirstObservedUtc is { } first && finding.LastObservedUtc is { } last ? $"window {first:u} to {last:u}; " : "") +
+                (manualPrivate ? "private source, user confirmed" : "public source, automatic policy matched"),
             Pending = true
         };
         string rule = "ScanBlocker.Block." + block.Id.ToString("N");
@@ -347,6 +351,24 @@ public sealed class DefenderService
             "if (Get-NetFirewallRule -Name '" + rule +
             "' -ErrorAction SilentlyContinue) { throw 'Rule remains after removal' } }";
         await RunPowerShellAsync(command, ct);
+    }
+
+    // Called only after the installer has stopped the service. Preserve remaining
+    // state on failure so the same cleanup can be retried safely.
+    public static async Task CleanupForUninstallAsync()
+    {
+        await RunPowerShellAsync("$s=Get-Service -Name 'ScanBlockerDefender' -ErrorAction Stop; if($s.Status -ne 'Stopped'){throw 'Stop ScanBlockerDefender before cleanup.'}", CancellationToken.None);
+        var blocks = Load<Dictionary<string, ManagedBlock>>(StatePath);
+        if (blocks is null) return;
+        foreach (var entry in blocks.ToArray())
+        {
+            if (!IPAddress.TryParse(entry.Key, out var key) || !IPAddress.TryParse(entry.Value.Ip, out var ip) ||
+                !key.Equals(ip) || entry.Value.Id == Guid.Empty)
+                throw new InvalidDataException("Invalid saved block; cleanup stopped.");
+            await RemoveRuleAsync(entry.Value, CancellationToken.None);
+            blocks.Remove(entry.Key);
+            Save(StatePath, blocks);
+        }
     }
 
     private const string ScanEventFilter = "EventID=5156 or EventID=5157 or EventID=5152";

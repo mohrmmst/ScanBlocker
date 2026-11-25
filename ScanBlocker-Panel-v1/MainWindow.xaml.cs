@@ -10,6 +10,15 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _settingsLoaded;
     private bool _busy;
+    private DateTimeOffset _nextSystemHealthCheck;
+
+    private async Task RefreshSystemHealthAsync()
+    {
+        if (DateTimeOffset.UtcNow < _nextSystemHealthCheck) return;
+        _nextSystemHealthCheck = DateTimeOffset.UtcNow.AddMinutes(1);
+        try { SystemHealthText.Text = await HealthDiagnostics.ReadAsync(); }
+        catch (Exception ex) { SystemHealthText.Text = LanguageManager.T("بررسی سلامت ناموفق بود: ", "Health check failed: ") + ex.Message; }
+    }
     private bool _connected;
     private bool _themeReady;
     private bool _exitRequested;
@@ -78,7 +87,7 @@ public partial class MainWindow : Window
     {
         if (_notificationDisplayed || !_notifications.TryTake(out var next) || next is null) return;
         _notificationAlert = next.Type == NoticeType.PrivateScan
-            ? new ControlAlert { Ip = next.Value, DetectedUtc = next.DetectedUtc } : null;
+            ? _latestSnapshot?.Alerts.FirstOrDefault(a => a.Ip == next.Value && a.DetectedUtc == next.DetectedUtc) : null;
         var (title, message) = next.Type switch
         {
             NoticeType.PrivateScan => (LanguageManager.T("هشدار اسکن داخلی", "Internal scan alert"), LanguageManager.T($"{next.Value} — برای تصمیم‌گیری کلیک کنید.", $"{next.Value} — click to decide.")),
@@ -219,6 +228,7 @@ public partial class MainWindow : Window
 
     private async Task RefreshAsync()
     {
+        _ = RefreshSystemHealthAsync();
         if (_busy) return;
         _busy = true;
         try
@@ -347,6 +357,15 @@ public partial class MainWindow : Window
         foreach (var item in new[] { alert, observation }.Where(x => x is not null))
         {
             string protocol = item!.Protocol == 17 ? "UDP" : "TCP";
+            string decision = item.DecisionReason switch
+            {
+                "private-needs-decision" => LanguageManager.T("IP داخلی؛ منتظر تصمیم کاربر", "Private IP; awaiting user decision"),
+                "trusted-service" => LanguageManager.T("سرویس مورد اعتماد؛ فقط مشاهده", "Trusted service; observation only"),
+                "policy-observe" => LanguageManager.T("سیاست فعلی مسدودسازی خودکار را مجاز نمی‌کند", "Current policy does not allow automatic blocking"),
+                "slow-scan" => LanguageManager.T("اسکن آهسته؛ فقط مشاهده", "Slow scan; observation only"),
+                _ => LanguageManager.T("دلیل تصمیم در داده موجود نیست", "Decision reason not available")
+            };
+            lines.Add(LanguageManager.T("تصمیم: ", "Decision: ") + decision);
             lines.Add(LanguageManager.T($"تشخیص: {item.DetectedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} | پروتکل: {protocol} | پورت‌ها: {item.DistinctPorts} | رویدادها: {item.Attempts} | پورت‌های ردشده: {item.DeniedPorts}",
                 $"Detection: {item.DetectedUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} | Protocol: {protocol} | Ports: {item.DistinctPorts} | Events: {item.Attempts} | Denied ports: {item.DeniedPorts}"));
             if (item.FirstObservedUtc is { } first && item.LastObservedUtc is { } last)

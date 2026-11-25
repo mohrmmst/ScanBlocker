@@ -172,6 +172,7 @@
                             <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="{DynamicResource Loc24}" FontSize="17" FontWeight="SemiBold"/><TextBlock x:Name="AlertsSummary" Text="—" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Accent}"/></StackPanel></Border>
                             <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="{DynamicResource Loc25}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
                                 <TextBlock x:Name="ErrorText" Text="—" TextWrapping="Wrap" Foreground="#B74337" Margin="0,13,0,0"/>
+                                <TextBlock x:Name="SystemHealthText" Text="..." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0" FlowDirection="LeftToRight"/>
                                 <TextBlock x:Name="PacketCaptureText" Text="—" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0"/>
                                 <TextBlock x:Name="ConnectionHelp" Text="{DynamicResource Loc26}"
                                            TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0" Visibility="Collapsed"/>

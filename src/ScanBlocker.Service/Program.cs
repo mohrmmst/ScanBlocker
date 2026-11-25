@@ -16,6 +16,11 @@ internal static class Program
     public static int Main(string[] args)
     {
         if (!OperatingSystem.IsWindows()) return 2;
+        if (args.Contains("--cleanup-uninstall", StringComparer.OrdinalIgnoreCase))
+        {
+            try { DefenderService.CleanupForUninstallAsync().GetAwaiter().GetResult(); return 0; }
+            catch (Exception ex) { DefenderService.Log("Uninstall cleanup failed: " + ex); return 1; }
+        }
         if (args.Contains("--console", StringComparer.OrdinalIgnoreCase))
         {
             Console.CancelKeyPress += (_, e) => { e.Cancel = true; Shutdown.Cancel(); };

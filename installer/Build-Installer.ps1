@@ -13,6 +13,8 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 & dotnet publish $serviceProject -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:PublishTrimmed=false -o (Join-Path $payload 'service')
 if ($LASTEXITCODE -ne 0) { throw 'Service publish failed.' }
+Copy-Item (Join-Path $root 'tools/emergency-disarm.ps1') (Join-Path $payload 'service/emergency-disarm.ps1') -Force
+Copy-Item (Join-Path $root 'tools/diagnose-health.ps1') (Join-Path $payload 'service/diagnose-health.ps1') -Force
 & dotnet publish $panelProject -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:PublishTrimmed=false -o (Join-Path $payload 'panel')
 if ($LASTEXITCODE -ne 0) { throw 'Panel publish failed.' }
