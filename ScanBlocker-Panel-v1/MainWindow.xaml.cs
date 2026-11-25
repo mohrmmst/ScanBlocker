@@ -138,6 +138,7 @@ public partial class MainWindow : Window
         EventsPage.Visibility = tag == "events" ? Visibility.Visible : Visibility.Collapsed;
         InvestigationPage.Visibility = tag == "investigation" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
+        HelpPage.Visibility = tag == "help" ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = tag switch
         {
             "blocks" => LanguageManager.T("آی‌پی‌های مسدود", "Blocked IPs"),
@@ -145,6 +146,7 @@ public partial class MainWindow : Window
             "events" => LanguageManager.T("رویدادها", "Events"),
             "investigation" => LanguageManager.T("بررسی IP", "IP investigation"),
             "settings" => LanguageManager.T("سیاست و فهرست مجاز", "Policy and allowlist"),
+            "help" => LanguageManager.T("راهنمای برنامه", "User guide"),
             _ => LanguageManager.T("داشبورد امنیتی", "Security dashboard")
         };
         SelectNavigation(tag);
@@ -152,11 +154,13 @@ public partial class MainWindow : Window
 
     private void SelectNavigation(string tag)
     {
-        foreach (var button in new[] { DashboardNav, BlocksNav, AlertsNav, InvestigationNav, EventsNav, SettingsNav })
+        foreach (var button in new[] { DashboardNav, BlocksNav, AlertsNav, InvestigationNav, EventsNav, SettingsNav, HelpNav })
         {
             bool selected = (string)button.Tag == tag;
             if (selected) button.SetResourceReference(BackgroundProperty, "SidebarSelected");
             else button.Background = Brushes.Transparent;
+            if (selected) button.SetResourceReference(BorderBrushProperty, "Accent");
+            else button.BorderBrush = Brushes.Transparent;
             button.SetResourceReference(ForegroundProperty, "SidebarText");
             button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
         }
@@ -175,9 +179,16 @@ public partial class MainWindow : Window
         LanguageButton.Content = LanguageManager.English ? "فا" : "EN";
         ContentRoot.FlowDirection = LanguageManager.English ? FlowDirection.LeftToRight : FlowDirection.RightToLeft;
         TitleStack.FlowDirection = ContentRoot.FlowDirection;
-        foreach (var button in new[] { DashboardNav, BlocksNav, AlertsNav, InvestigationNav, EventsNav, SettingsNav })
+        foreach (var button in new[] { DashboardNav, BlocksNav, AlertsNav, InvestigationNav, EventsNav, SettingsNav, HelpNav })
             button.HorizontalContentAlignment = LanguageManager.English ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         InvestigationNav.Content = LanguageManager.T("بررسی IP", "IP investigation");
+        HelpNav.Content = LanguageManager.T("راهنما", "Help");
+        HelpHeading.Text = LanguageManager.T("راهنمای ScanBlocker", "ScanBlocker user guide");
+        HelpSubtitle.Text = LanguageManager.T("از شروع کار تا تنظیم سیاست‌ها و بررسی هشدارها", "From getting started to policies and alerts");
+        HelpItems.ItemsSource = HelpContent.GetSections();
+        PublicPolicyHeading.Text = LanguageManager.T("آستانه‌های تشخیص عمومی", "Public detection thresholds");
+        ResponsePolicyHeading.Text = LanguageManager.T("نحوهٔ واکنش", "Response options");
+        DurationPolicyHeading.Text = LanguageManager.T("مدت مسدودی و فهرست مجاز", "Duration and allowlist");
         InvestigationTitle.Text = LanguageManager.T("بررسی آدرس IP", "Investigate an IP address");
         InvestigationSubtitle.Text = LanguageManager.T("آدرس را وارد کنید تا وضعیت فعلی و رویدادهای اخیر نمایش داده شود.", "Enter an address to see current status and recent events.");
         EventSearch.ToolTip = LanguageManager.T("جست‌وجو در رویدادهای اخیر", "Search recent events");
