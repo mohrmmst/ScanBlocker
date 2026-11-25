@@ -187,7 +187,7 @@ public sealed class DefenderService
                         {
                             if (IPAddress.TryParse(finding.Ip, out var address) && ScanPolicy.IsPrivateAddress(address))
                                 RecordPrivateAlert(finding);
-                            else if (ScanEnforcement.PublicAction(_settings, finding) == PublicScanAction.Observe) RecordPublicObservation(finding);
+                            else if (TrustedServices.IsTrusted(finding) || ScanEnforcement.PublicAction(_settings, finding) == PublicScanAction.Observe) RecordPublicObservation(finding);
                             else await BlockAsync(finding, ct);
                         }
                         else if (slowPublicFinding is not null) RecordPublicObservation(slowPublicFinding);
