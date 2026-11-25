@@ -44,6 +44,13 @@ public sealed record ScanDetection
     public required TransportProtocol Protocol { get; init; }
 
     /// <summary>
+    /// Gets the trusted service protocol of the scan when the detection was
+    /// produced by a trusted service (see <see cref="TrustedProtocols"/>).
+    /// Null when the detection did not identify such a service.
+    /// </summary>
+    public TrustedProtocol? TrustedProtocol { get; init; }
+
+    /// <summary>
     /// Gets the total number of matching events in the detection window.
     /// </summary>
     public required long EventCount { get; init; }

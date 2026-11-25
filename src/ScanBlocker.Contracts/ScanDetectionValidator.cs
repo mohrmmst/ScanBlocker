@@ -52,6 +52,14 @@ public static class ScanDetectionValidator
                 "Only TCP and UDP detections are supported.");
         }
 
+        if (detection.TrustedProtocol is not null &&
+            !Enum.IsDefined(detection.TrustedProtocol.Value))
+        {
+            return ContractValidationResult.Failure(
+                "Detection.InvalidTrustedProtocol",
+                "The trusted protocol is not a defined protocol value.");
+        }
+
         if (!IsSpecifiedUtc(detection.DetectedAtUtc) ||
             !IsSpecifiedUtc(detection.WindowStartUtc) ||
             !IsSpecifiedUtc(detection.WindowEndUtc))
