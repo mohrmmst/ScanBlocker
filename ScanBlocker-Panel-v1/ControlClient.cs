@@ -27,6 +27,16 @@ public sealed class ControlSettings
     public int RdpWindowSeconds { get; set; } = 300;
     public bool RdpAutoBlockPublic { get; set; }
     public int RdpBlockMinutes { get; set; } = 30;
+    public bool SqlDetectionEnabled { get; set; }
+    public int SqlFailureThreshold { get; set; } = 5;
+    public int SqlWindowSeconds { get; set; } = 300;
+    public bool SqlAutoBlockPublic { get; set; }
+    public int SqlBlockMinutes { get; set; } = 30;
+    public bool FtpDetectionEnabled { get; set; }
+    public int FtpFailureThreshold { get; set; } = 5;
+    public int FtpWindowSeconds { get; set; } = 300;
+    public bool FtpAutoBlockPublic { get; set; }
+    public int FtpBlockMinutes { get; set; } = 30;
     public int? PrivateDistinctPorts { get; set; }
     public int? PrivateMinimumAttempts { get; set; }
     public int? PrivateMinimumDeniedPorts { get; set; }
@@ -101,6 +111,8 @@ public sealed class ControlSnapshot
     public List<ControlAlert> Alerts { get; set; } = [];
     public List<ControlAlert> PublicObservations { get; set; } = [];
     public List<ControlRdpAlert> RdpAlerts { get; set; } = [];
+    public List<ControlRdpAlert> SqlAlerts { get; set; } = [];
+    public List<ControlRdpAlert> FtpAlerts { get; set; } = [];
     public List<string> Events { get; set; } = [];
 }
 

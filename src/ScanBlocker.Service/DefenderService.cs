@@ -30,7 +30,9 @@ public sealed class DefenderSnapshot
     public List<ManagedBlock> Blocks { get; set; } = [];
     public List<PrivateScanAlert> Alerts { get; set; } = [];
     public List<PrivateScanAlert> PublicObservations { get; set; } = [];
-    public List<RdpFailureFinding> RdpAlerts { get; set; } = [];
+    public List<FailedLogonFinding> RdpAlerts { get; set; } = [];
+    public List<FailedLogonFinding> SqlAlerts { get; set; } = [];
+    public List<FailedLogonFinding> FtpAlerts { get; set; } = [];
     public List<string> Events { get; set; } = [];
     public int PacketCaptureInterfaces { get; set; }
     public int PacketCaptureFailures { get; set; }
@@ -89,9 +91,16 @@ public sealed class DefenderService
     private long _allowedSourceEvents, _specialSourceEvents;
     private readonly Dictionary<string, DateTimeOffset> _packetSampleTimes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PrivateScanAlert> _observedPublic = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, RdpFailureFinding> _rdpAlerts = new(StringComparer.Ordinal);
-    private RdpFailureDetector _rdpDetector = new(5, 300);
+    private readonly Dictionary<string, FailedLogonFinding> _rdpAlerts = new(StringComparer.Ordinal);
+    private FailedLogonDetector _rdpDetector = new(5, 300);
     private DateTimeOffset _rdpEnabledFrom = DateTimeOffset.UtcNow;
+    private readonly Dictionary<string, FailedLogonFinding> _sqlAlerts = new(StringComparer.Ordinal);
+    private FailedLogonDetector _sqlDetector = new(5, 300);
+    private DateTimeOffset _sqlEnabledFrom = DateTimeOffset.UtcNow;
+    private long _lastSqlRecordId;
+    private readonly Dictionary<string, FailedLogonFinding> _ftpAlerts = new(StringComparer.Ordinal);
+    private FailedLogonDetector _ftpDetector = new(5, 300);
+    private DateTimeOffset _ftpEnabledFrom = DateTimeOffset.UtcNow;
     private Dictionary<string, ManagedBlock> _blocks = new(StringComparer.Ordinal);
     private Dictionary<string, PrivateScanAlert> _alerts = new(StringComparer.Ordinal);
     private Dictionary<string, RepeatBlockState> _repeatBlocks = new(StringComparer.Ordinal);
@@ -127,8 +136,9 @@ public sealed class DefenderService
         catch (Exception ex) { _auditError = "WFP auditing: " + ex.Message; SetError(_auditError); }
         try
         {
-            _lastRecordId = GetLatestRecordId(_settings.RdpDetectionEnabled);
-            foreach (var item in ReadEvents(0, ct, includeRdp: false, recentOnly: true, recentSeconds: _settings.PrivateSlowWindowSeconds ?? 900).OrderBy(x => x.RecordId))
+            _lastRecordId = GetLatestSecurityRecordId(_settings.RdpDetectionEnabled || _settings.FtpDetectionEnabled);
+            _lastSqlRecordId = GetLatestApplicationRecordId();
+            foreach (var item in ReadSecurityEvents(0, ct, include4625: false, recentOnly: true, recentSeconds: _settings.PrivateSlowWindowSeconds ?? 900).OrderBy(x => x.RecordId))
             {
                 if (item.RecordId > _lastRecordId) continue;
                 if (item.IsOutbound) { _outboundFlows.ObserveOutbound(item); continue; }
@@ -167,7 +177,12 @@ public sealed class DefenderService
                 // Event Log I/O must not prevent the panel from reading status.
                 List<TrafficEvent> incoming = [];
                 Exception? readError = null;
-                try { incoming = ReadEvents(_lastRecordId, ct, includeRdp: _settings.RdpDetectionEnabled); }
+                try
+                {
+                    incoming = ReadSecurityEvents(_lastRecordId, ct, include4625: _settings.RdpDetectionEnabled || _settings.FtpDetectionEnabled);
+                    if (_settings.SqlDetectionEnabled)
+                        incoming.AddRange(ReadApplicationLogonEvents(_lastSqlRecordId, ct));
+                }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception ex) { readError = ex; }
                 await _gate.WaitAsync(ct);
@@ -184,25 +199,24 @@ public sealed class DefenderService
                     _eventBatchLimitReached = limitReached;
                     foreach (var item in incoming.OrderBy(x => x.RecordId))
                     {
+                        if (item.EventId == 18456)
+                        {
+                            if (item.RecordId <= _lastSqlRecordId) continue;
+                            _lastSqlRecordId = item.RecordId;
+                            await HandleSqlFailureAsync(item, ct);
+                            continue;
+                        }
                         if (item.RecordId <= _lastRecordId) continue;
                         _lastRecordId = item.RecordId;
                         if (item.EventId == 4625)
                         {
-                            if (_settings.RdpDetectionEnabled && item.Time >= _rdpEnabledFrom &&
-                                IPAddress.TryParse(item.Source, out var logonIp) &&
+                            if (IPAddress.TryParse(item.Source, out var logonIp) &&
                                 !_settings.Whitelist.Any(x => IpRange.TryParse(x, out var range) && range.Contains(logonIp.IsIPv4MappedToIPv6 ? logonIp.MapToIPv4() : logonIp)))
                             {
-                                var rdp = _rdpDetector.Observe(item.Source, item.LogonType, item.Time);
-                                if (rdp is not null)
-                                {
-                                    _rdpAlerts[rdp.Ip] = rdp;
-                                    if (_rdpAlerts.Count > 100) _rdpAlerts.Remove(_rdpAlerts.MinBy(x => x.Value.LastUtc).Key);
-                                    bool autoRdp = _settings.RdpAutoBlockPublic && IPAddress.TryParse(rdp.Ip, out var rdpIp) && ScanPolicy.IsPublicAddress(rdpIp) && !_blocks.ContainsKey(rdp.Ip);
-                                    AddEvent($"RDP OBSERVATION {rdp.Ip}: {rdp.Failures} failed remote-interactive logons; " + (autoRdp ? "automatic block requested" : "observe only"));
-                                    if (autoRdp)
-                                        await BlockAsync(new ScanFinding(rdp.Ip, 0, rdp.Failures, 0), ct, durationOverride: _settings.RdpBlockMinutes,
-                                            reasonOverride: $"RDP: {rdp.Failures} failed remote-interactive logons; automatic public policy");
-                                }
+                                if (_settings.RdpDetectionEnabled && item.Time >= _rdpEnabledFrom && item.LogonType == 10)
+                                    await HandleAuthFailureAsync(item, _rdpDetector, _rdpAlerts, "RDP", "failed remote-interactive logons", _settings.RdpAutoBlockPublic, _settings.RdpBlockMinutes, ct);
+                                if (_settings.FtpDetectionEnabled && item.Time >= _ftpEnabledFrom && item.LogonType == 8)
+                                    await HandleAuthFailureAsync(item, _ftpDetector, _ftpAlerts, "FTP", "failed cleartext logons", _settings.FtpAutoBlockPublic, _settings.FtpBlockMinutes, ct);
                             }
                             continue;
                         }
@@ -289,6 +303,47 @@ public sealed class DefenderService
     {
         foreach (var block in _blocks.Values.Where(x => x.ExpiresUtc <= DateTimeOffset.UtcNow).ToArray())
             await UnblockAsync(block, ct);
+    }
+
+    private async Task HandleAuthFailureAsync(TrafficEvent item, FailedLogonDetector detector, Dictionary<string, FailedLogonFinding> alerts,
+        string kind, string description, bool autoBlockPublic, int blockMinutes, CancellationToken ct)
+    {
+        var finding = detector.Observe(item.Source, item.Time);
+        if (finding is null) return;
+        alerts[finding.Ip] = finding;
+        if (alerts.Count > 100) alerts.Remove(alerts.MinBy(x => x.Value.LastUtc).Key);
+        bool auto = autoBlockPublic && IPAddress.TryParse(finding.Ip, out var ip) && ScanPolicy.IsPublicAddress(ip) && !_blocks.ContainsKey(finding.Ip);
+        AddEvent($"{kind} OBSERVATION {finding.Ip}: {finding.Failures} {description}; " + (auto ? "automatic block requested" : "observe only"));
+        if (auto)
+            await BlockAsync(new ScanFinding(finding.Ip, 0, finding.Failures, 0), ct, durationOverride: blockMinutes,
+                reasonOverride: $"{kind}: {finding.Failures} {description}; automatic public policy");
+    }
+
+    private async Task HandleSqlFailureAsync(TrafficEvent item, CancellationToken ct)
+    {
+        if (!_settings.SqlDetectionEnabled || item.Time < _sqlEnabledFrom) return;
+        string source = NormalizeLogonSource(item.Source);
+        if (source.Length == 0) return;
+        if (_settings.Whitelist.Any(x => IpRange.TryParse(x, out var range) && IPAddress.TryParse(source, out var ip) && range.Contains(ip))) return;
+        var finding = _sqlDetector.Observe(source, item.Time);
+        if (finding is null) return;
+        _sqlAlerts[finding.Ip] = finding;
+        if (_sqlAlerts.Count > 100) _sqlAlerts.Remove(_sqlAlerts.MinBy(x => x.Value.LastUtc).Key);
+        bool auto = _settings.SqlAutoBlockPublic && IPAddress.TryParse(finding.Ip, out var sqlIp) && ScanPolicy.IsPublicAddress(sqlIp) && !_blocks.ContainsKey(finding.Ip);
+        AddEvent($"SQL OBSERVATION {finding.Ip}: {finding.Failures} failed SQL Server logons; " + (auto ? "automatic block requested" : "observe only"));
+        if (auto)
+            await BlockAsync(new ScanFinding(finding.Ip, 0, finding.Failures, 0), ct, durationOverride: _settings.SqlBlockMinutes,
+                reasonOverride: $"SQL: {finding.Failures} failed SQL Server logons; automatic public policy");
+    }
+
+    private static string NormalizeLogonSource(string source)
+    {
+        source = source.Trim();
+        if (source.Length == 0) return "";
+        if (!IPAddress.TryParse(source, out var ip)) return "";
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (!(ScanPolicy.IsPrivateAddress(ip) || ScanPolicy.IsPublicAddress(ip))) return "";
+        return ip.ToString();
     }
 
     private void RecordPrivateAlert(ScanFinding finding)
@@ -426,20 +481,20 @@ public sealed class DefenderService
         }
     }
 
-    private static string EventFilter(bool includeRdp) => "EventID=5156 or EventID=5157 or EventID=5152" + (includeRdp ? " or EventID=4625" : "");
+    private static string EventFilter(bool include4625) => "EventID=5156 or EventID=5157 or EventID=5152" + (include4625 ? " or EventID=4625" : "");
 
-    private static long GetLatestRecordId(bool includeRdp)
+    private static long GetLatestSecurityRecordId(bool include4625)
     {
         var query = new EventLogQuery("Security", PathType.LogName,
-            "*[System[(" + EventFilter(includeRdp) + ")]]") { ReverseDirection = true };
+            "*[System[(" + EventFilter(include4625) + ")]]") { ReverseDirection = true };
         using var reader = new EventLogReader(query);
         using var last = reader.ReadEvent();
         return last?.RecordId ?? 0;
     }
 
-    private static List<TrafficEvent> ReadEvents(long afterId, CancellationToken ct, bool includeRdp, bool recentOnly = false, int recentSeconds = 900)
+    private static List<TrafficEvent> ReadSecurityEvents(long afterId, CancellationToken ct, bool include4625, bool recentOnly = false, int recentSeconds = 900)
     {
-        string filter = "*[System[(" + EventFilter(includeRdp) + ") and EventRecordID > " +
+        string filter = "*[System[(" + EventFilter(include4625) + ") and EventRecordID > " +
             afterId.ToString(System.Globalization.CultureInfo.InvariantCulture) +
             (recentOnly ? " and TimeCreated[timediff(@SystemTime) <= " + (recentSeconds * 1000).ToString(System.Globalization.CultureInfo.InvariantCulture) + "]" : "") + "]]";
         var query = new EventLogQuery("Security", PathType.LogName, filter) { ReverseDirection = recentOnly };
@@ -486,6 +541,55 @@ public sealed class DefenderService
                 source, port, record.Id, protocolNumber, sourcePort, destination, outbound));
         }
         return result;
+    }
+
+    private static long GetLatestApplicationRecordId()
+    {
+        var query = new EventLogQuery("Application", PathType.LogName,
+            "*[System[EventID=18456]]") { ReverseDirection = true };
+        using var reader = new EventLogReader(query);
+        using var last = reader.ReadEvent();
+        return last?.RecordId ?? 0;
+    }
+
+    private static List<TrafficEvent> ReadApplicationLogonEvents(long afterId, CancellationToken ct)
+    {
+        string filter = "*[System[EventID=18456 and EventRecordID > " +
+            afterId.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]]";
+        var query = new EventLogQuery("Application", PathType.LogName, filter);
+        using var reader = new EventLogReader(query);
+        var result = new List<TrafficEvent>();
+        for (int count = 0; count < EventBatchHealth.BatchLimit; count++)
+        {
+            ct.ThrowIfCancellationRequested();
+            using var record = reader.ReadEvent();
+            if (record is null) break;
+            long id = record.RecordId ?? 0;
+            if (id <= afterId) continue;
+            string source = ExtractSqlClientIp(record);
+            if (source.Length == 0) continue;
+            result.Add(new TrafficEvent(id, new DateTimeOffset(record.TimeCreated ?? DateTime.UtcNow), source, 0, 18456));
+        }
+        return result;
+    }
+
+    private static string ExtractSqlClientIp(EventRecord record)
+    {
+        try
+        {
+            string xml = record.ToXml();
+            const string marker = "CLIENT:";
+            int index = xml.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (index < 0) return "";
+            index += marker.Length;
+            while (index < xml.Length && char.IsWhiteSpace(xml[index])) index++;
+            int start = index;
+            while (index < xml.Length && (char.IsLetterOrDigit(xml[index]) || xml[index] is '.' or ':' or '[' or ']')) index++;
+            string candidate = xml[start..index].Trim('[', ']', ' ', '\r', '\n', '\t', '<', '"', '\'');
+            return IPAddress.TryParse(candidate, out _) ? candidate : "";
+        }
+        catch (System.Xml.XmlException) { return ""; }
+        catch (EventLogException) { return ""; }
     }
 
     private static async Task<string> RunPowerShellAsync(string command, CancellationToken ct)
@@ -625,10 +729,16 @@ public sealed class DefenderService
                     request.Settings.Validate();
                     bool rdpChanged = _settings.RdpDetectionEnabled != request.Settings.RdpDetectionEnabled ||
                         _settings.RdpFailureThreshold != request.Settings.RdpFailureThreshold || _settings.RdpWindowSeconds != request.Settings.RdpWindowSeconds;
+                    bool sqlChanged = _settings.SqlDetectionEnabled != request.Settings.SqlDetectionEnabled ||
+                        _settings.SqlFailureThreshold != request.Settings.SqlFailureThreshold || _settings.SqlWindowSeconds != request.Settings.SqlWindowSeconds;
+                    bool ftpChanged = _settings.FtpDetectionEnabled != request.Settings.FtpDetectionEnabled ||
+                        _settings.FtpFailureThreshold != request.Settings.FtpFailureThreshold || _settings.FtpWindowSeconds != request.Settings.FtpWindowSeconds;
                     Save(SettingsPath, request.Settings);
                     _settings = request.Settings;
                     ResetPolicies();
                     if (rdpChanged) _rdpEnabledFrom = DateTimeOffset.UtcNow;
+                    if (sqlChanged) _sqlEnabledFrom = DateTimeOffset.UtcNow;
+                    if (ftpChanged) _ftpEnabledFrom = DateTimeOffset.UtcNow;
                     AddEvent("Detection settings updated.");
                     return new PanelResponse { Success = true, Snapshot = Snapshot() };
                 case "unblock" when request.Ip is not null && _blocks.TryGetValue(request.Ip, out var block):
@@ -639,6 +749,18 @@ public sealed class DefenderService
                     await BlockAsync(new ScanFinding(rdpAlert.Ip, 0, rdpAlert.Failures, 0), ct, manualPrivate: true, durationOverride: _settings.RdpBlockMinutes,
                         reasonOverride: $"RDP: {rdpAlert.Failures} failed remote-interactive logons; user confirmed");
                     _rdpAlerts.Remove(rdpAlert.Ip);
+                    return new PanelResponse { Success = true, Snapshot = Snapshot() };
+                case "blockSql" when request.Ip is not null && _sqlAlerts.TryGetValue(request.Ip, out var sqlAlert):
+                    if (_blocks.ContainsKey(sqlAlert.Ip)) return new PanelResponse { Message = "Address is already blocked." };
+                    await BlockAsync(new ScanFinding(sqlAlert.Ip, 0, sqlAlert.Failures, 0), ct, manualPrivate: true, durationOverride: _settings.SqlBlockMinutes,
+                        reasonOverride: $"SQL: {sqlAlert.Failures} failed SQL Server logons; user confirmed");
+                    _sqlAlerts.Remove(sqlAlert.Ip);
+                    return new PanelResponse { Success = true, Snapshot = Snapshot() };
+                case "blockFtp" when request.Ip is not null && _ftpAlerts.TryGetValue(request.Ip, out var ftpAlert):
+                    if (_blocks.ContainsKey(ftpAlert.Ip)) return new PanelResponse { Message = "Address is already blocked." };
+                    await BlockAsync(new ScanFinding(ftpAlert.Ip, 0, ftpAlert.Failures, 0), ct, manualPrivate: true, durationOverride: _settings.FtpBlockMinutes,
+                        reasonOverride: $"FTP: {ftpAlert.Failures} failed cleartext logons; user confirmed");
+                    _ftpAlerts.Remove(ftpAlert.Ip);
                     return new PanelResponse { Success = true, Snapshot = Snapshot() };
                 case "allowPrivate" when request.Ip is not null && _alerts.TryGetValue(request.Ip, out var allowedAlert):
                     var updatedSettings = PrivateAllowlist.Add(_settings, allowedAlert.Ip);
@@ -669,7 +791,9 @@ public sealed class DefenderService
         var privateSettings = _settings.ForPrivate();
         _privateFastPolicy = new ScanPolicy(privateSettings);
         _privateSlowPolicy = new ScanPolicy(privateSettings, _settings.PrivateSlowWindowSeconds ?? 900);
-        _rdpDetector = new RdpFailureDetector(_settings.RdpFailureThreshold, _settings.RdpWindowSeconds);
+        _rdpDetector = new FailedLogonDetector(_settings.RdpFailureThreshold, _settings.RdpWindowSeconds);
+        _sqlDetector = new FailedLogonDetector(_settings.SqlFailureThreshold, _settings.SqlWindowSeconds);
+        _ftpDetector = new FailedLogonDetector(_settings.FtpFailureThreshold, _settings.FtpWindowSeconds);
     }
 
     private DefenderSnapshot Snapshot(bool includeLive = false) => new()
@@ -691,6 +815,8 @@ public sealed class DefenderService
         Alerts = _alerts.Values.OrderByDescending(x => x.DetectedUtc).Take(100).ToList(),
         PublicObservations = _observedPublic.Values.OrderByDescending(x => x.DetectedUtc).Take(100).ToList(),
         RdpAlerts = _rdpAlerts.Values.OrderByDescending(x => x.LastUtc).Take(100).ToList(),
+        SqlAlerts = _sqlAlerts.Values.OrderByDescending(x => x.LastUtc).Take(100).ToList(),
+        FtpAlerts = _ftpAlerts.Values.OrderByDescending(x => x.LastUtc).Take(100).ToList(),
         Events = SnapshotEvents()
     };
 

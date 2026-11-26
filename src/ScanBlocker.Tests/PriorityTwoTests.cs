@@ -23,18 +23,17 @@ public sealed class PriorityTwoTests
     }
 
     [Fact]
-    public void RdpDetectorOnlyCountsRemoteInteractiveWithValidIpAndThrottles()
+    public void FailedLogonDetectorCountsValidIpAndThrottles()
     {
         var now = DateTimeOffset.UtcNow;
-        var detector = new RdpFailureDetector(3, 300);
-        Assert.Null(detector.Observe("8.8.8.8", 3, now));
-        Assert.Null(detector.Observe("127.0.0.1", 10, now));
-        Assert.Null(detector.Observe("8.8.8.8", 10, now));
-        Assert.Null(detector.Observe("8.8.8.8", 10, now.AddSeconds(1)));
-        var hit = detector.Observe("::ffff:8.8.8.8", 10, now.AddSeconds(2));
-        Assert.NotNull(hit); Assert.Equal("8.8.8.8", hit.Ip); Assert.Equal(3, hit.Failures);
-        Assert.Null(detector.Observe("8.8.8.8", 10, now.AddSeconds(3)));
-        Assert.Null(detector.Observe("8.8.8.8", 10, now.AddSeconds(400)));
+        var detector = new FailedLogonDetector(3, 300);
+        Assert.Null(detector.Observe("127.0.0.1", now)); // non-public/private special excluded by policy? 127 is loopback, not private/public per ScanPolicy
+        Assert.Null(detector.Observe("8.8.8.8", now));
+        Assert.Null(detector.Observe("8.8.8.8", now.AddSeconds(1)));
+        var hit = detector.Observe("::ffff:8.8.8.8", now.AddSeconds(2));
+        Assert.NotNull(hit); Assert.Equal("8.8.8.8", hit!.Ip); Assert.Equal(3, hit.Failures);
+        Assert.Null(detector.Observe("8.8.8.8", now.AddSeconds(3)));
+        Assert.Null(detector.Observe("8.8.8.8", now.AddSeconds(400)));
     }
 
     [Fact]

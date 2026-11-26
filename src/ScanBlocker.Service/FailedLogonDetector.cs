@@ -2,18 +2,20 @@ using System.Net;
 
 namespace ScanBlocker.Service;
 
-public sealed record RdpFailureFinding(string Ip, int Failures, DateTimeOffset FirstUtc, DateTimeOffset LastUtc);
+public sealed record FailedLogonFinding(string Ip, int Failures, DateTimeOffset FirstUtc, DateTimeOffset LastUtc);
 
-// Security event 4625, remote-interactive logon type 10 only. This is evidence of
-// failed interactive logons; it is not a complete detector for NLA or every RDP failure.
-public sealed class RdpFailureDetector(int threshold, int windowSeconds, int maxSources = 2048)
+// Counts failed logon events per source IP in a sliding window. The caller decides
+// which events qualify (for example Security 4625 logon type 10 for RDP, or
+// Application 18456 for SQL Server). This is evidence of failed logons, not a
+// complete detector for every authentication failure.
+public sealed class FailedLogonDetector(int threshold, int windowSeconds, int maxSources = 2048)
 {
     private sealed class Source { public readonly Queue<DateTimeOffset> Times = new(); public DateTimeOffset? LastAlert; public DateTimeOffset LastSeen; }
     private readonly Dictionary<string, Source> _sources = new(StringComparer.Ordinal);
 
-    public RdpFailureFinding? Observe(string address, int logonType, DateTimeOffset time)
+    public FailedLogonFinding? Observe(string address, DateTimeOffset time)
     {
-        if (logonType != 10 || !IPAddress.TryParse(address, out var ip)) return null;
+        if (!IPAddress.TryParse(address, out var ip)) return null;
         if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
         if (!(ScanPolicy.IsPrivateAddress(ip) || ScanPolicy.IsPublicAddress(ip))) return null;
         string key = ip.ToString();
@@ -31,7 +33,7 @@ public sealed class RdpFailureDetector(int threshold, int windowSeconds, int max
         while (source.Times.Count > threshold) source.Times.Dequeue();
         if (source.Times.Count < threshold || source.LastAlert is { } last && time - last < TimeSpan.FromSeconds(windowSeconds)) return null;
         source.LastAlert = time;
-        return new(key, source.Times.Count, source.Times.Peek(), time);
+        return new FailedLogonFinding(key, source.Times.Count, source.Times.Peek(), time);
     }
 
     public void Sweep(DateTimeOffset now)

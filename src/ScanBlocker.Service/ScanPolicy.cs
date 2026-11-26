@@ -20,6 +20,16 @@ public sealed class DefenderSettings
     public int RdpWindowSeconds { get; set; } = 300;
     public bool RdpAutoBlockPublic { get; set; }
     public int RdpBlockMinutes { get; set; } = 30;
+    public bool SqlDetectionEnabled { get; set; }
+    public int SqlFailureThreshold { get; set; } = 5;
+    public int SqlWindowSeconds { get; set; } = 300;
+    public bool SqlAutoBlockPublic { get; set; }
+    public int SqlBlockMinutes { get; set; } = 30;
+    public bool FtpDetectionEnabled { get; set; }
+    public int FtpFailureThreshold { get; set; } = 5;
+    public int FtpWindowSeconds { get; set; } = 300;
+    public bool FtpAutoBlockPublic { get; set; }
+    public int FtpBlockMinutes { get; set; } = 30;
     public int? PrivateDistinctPorts { get; set; }
     public int? PrivateMinimumAttempts { get; set; }
     public int? PrivateMinimumDeniedPorts { get; set; }
@@ -35,7 +45,11 @@ public sealed class DefenderSettings
             Whitelist is null || Whitelist.Count > 200 || EscalationMaxMinutes is < 1 or > 525600 ||
             EscalationWindowHours is < 1 or > 8760 || EscalateRepeatBlocks && BlockMinutes > EscalationMaxMinutes ||
             RdpFailureThreshold is < 2 or > 1000 || RdpWindowSeconds is < 30 or > 3600 || RdpBlockMinutes is < 1 or > 10080 ||
-            EscalateRepeatBlocks && RdpAutoBlockPublic && RdpBlockMinutes > EscalationMaxMinutes)
+            SqlFailureThreshold is < 2 or > 1000 || SqlWindowSeconds is < 30 or > 3600 || SqlBlockMinutes is < 1 or > 10080 ||
+            FtpFailureThreshold is < 2 or > 1000 || FtpWindowSeconds is < 30 or > 3600 || FtpBlockMinutes is < 1 or > 10080 ||
+            EscalateRepeatBlocks && RdpAutoBlockPublic && RdpBlockMinutes > EscalationMaxMinutes ||
+            EscalateRepeatBlocks && SqlAutoBlockPublic && SqlBlockMinutes > EscalationMaxMinutes ||
+            EscalateRepeatBlocks && FtpAutoBlockPublic && FtpBlockMinutes > EscalationMaxMinutes)
             throw new ArgumentException("Settings are outside the safe supported range.");
         if (PrivateDistinctPorts is < 10 or > 500 || PrivateMinimumAttempts is < 20 or > 10000 ||
             PrivateMinimumDeniedPorts is < 3 or > 500 ||
@@ -55,7 +69,11 @@ public sealed class DefenderSettings
         ObserveOnly = ObserveOnly, AutoBlockUdp = AutoBlockUdp, AutoBlockIpv6 = AutoBlockIpv6,
         EscalateRepeatBlocks = EscalateRepeatBlocks, EscalationMaxMinutes = EscalationMaxMinutes, EscalationWindowHours = EscalationWindowHours,
         RdpDetectionEnabled = RdpDetectionEnabled, RdpFailureThreshold = RdpFailureThreshold, RdpWindowSeconds = RdpWindowSeconds,
-        RdpAutoBlockPublic = RdpAutoBlockPublic, RdpBlockMinutes = RdpBlockMinutes, Whitelist = new List<string>(Whitelist)
+        RdpAutoBlockPublic = RdpAutoBlockPublic, RdpBlockMinutes = RdpBlockMinutes,
+        SqlDetectionEnabled = SqlDetectionEnabled, SqlFailureThreshold = SqlFailureThreshold, SqlWindowSeconds = SqlWindowSeconds,
+        SqlAutoBlockPublic = SqlAutoBlockPublic, SqlBlockMinutes = SqlBlockMinutes,
+        FtpDetectionEnabled = FtpDetectionEnabled, FtpFailureThreshold = FtpFailureThreshold, FtpWindowSeconds = FtpWindowSeconds,
+        FtpAutoBlockPublic = FtpAutoBlockPublic, FtpBlockMinutes = FtpBlockMinutes, Whitelist = new List<string>(Whitelist)
     };
 }
 
@@ -74,6 +92,10 @@ public static class PrivateAllowlist
             EscalateRepeatBlocks = settings.EscalateRepeatBlocks, EscalationMaxMinutes = settings.EscalationMaxMinutes, EscalationWindowHours = settings.EscalationWindowHours,
             RdpDetectionEnabled = settings.RdpDetectionEnabled, RdpFailureThreshold = settings.RdpFailureThreshold, RdpWindowSeconds = settings.RdpWindowSeconds,
             RdpAutoBlockPublic = settings.RdpAutoBlockPublic, RdpBlockMinutes = settings.RdpBlockMinutes,
+            SqlDetectionEnabled = settings.SqlDetectionEnabled, SqlFailureThreshold = settings.SqlFailureThreshold, SqlWindowSeconds = settings.SqlWindowSeconds,
+            SqlAutoBlockPublic = settings.SqlAutoBlockPublic, SqlBlockMinutes = settings.SqlBlockMinutes,
+            FtpDetectionEnabled = settings.FtpDetectionEnabled, FtpFailureThreshold = settings.FtpFailureThreshold, FtpWindowSeconds = settings.FtpWindowSeconds,
+            FtpAutoBlockPublic = settings.FtpAutoBlockPublic, FtpBlockMinutes = settings.FtpBlockMinutes,
             PrivateDistinctPorts = settings.PrivateDistinctPorts, PrivateMinimumAttempts = settings.PrivateMinimumAttempts,
             PrivateMinimumDeniedPorts = settings.PrivateMinimumDeniedPorts, PrivateSlowWindowSeconds = settings.PrivateSlowWindowSeconds,
             PrivateBlockMinutes = settings.PrivateBlockMinutes, Whitelist = new List<string>(settings.Whitelist)
