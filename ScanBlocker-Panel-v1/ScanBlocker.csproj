@@ -12,5 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\Fonts\*.ttf" />
+    <Resource Include="Assets\Branding\shield-transparent.png" />
+    <Resource Include="Assets\Branding\ScanBlocker.ico" />
   </ItemGroup>
 </Project>

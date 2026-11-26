@@ -12,6 +12,14 @@ public sealed class DefenderSettings
     public bool ObserveOnly { get; set; }
     public bool AutoBlockUdp { get; set; }
     public bool AutoBlockIpv6 { get; set; }
+    public bool EscalateRepeatBlocks { get; set; }
+    public int EscalationMaxMinutes { get; set; } = 1440;
+    public int EscalationWindowHours { get; set; } = 168;
+    public bool RdpDetectionEnabled { get; set; }
+    public int RdpFailureThreshold { get; set; } = 5;
+    public int RdpWindowSeconds { get; set; } = 300;
+    public bool RdpAutoBlockPublic { get; set; }
+    public int RdpBlockMinutes { get; set; } = 30;
     public int? PrivateDistinctPorts { get; set; }
     public int? PrivateMinimumAttempts { get; set; }
     public int? PrivateMinimumDeniedPorts { get; set; }
@@ -24,7 +32,10 @@ public sealed class DefenderSettings
         if (DistinctPorts is < 10 or > 500 || MinimumAttempts is < 20 or > 10000 ||
             MinimumDeniedPorts is < 3 or > 500 || MinimumDeniedPorts > DistinctPorts ||
             WindowSeconds is < 10 or > 120 || BlockMinutes < 0 ||
-            Whitelist is null || Whitelist.Count > 200)
+            Whitelist is null || Whitelist.Count > 200 || EscalationMaxMinutes is < 1 or > 525600 ||
+            EscalationWindowHours is < 1 or > 8760 || EscalateRepeatBlocks && BlockMinutes > EscalationMaxMinutes ||
+            RdpFailureThreshold is < 2 or > 1000 || RdpWindowSeconds is < 30 or > 3600 || RdpBlockMinutes is < 1 or > 10080 ||
+            EscalateRepeatBlocks && RdpAutoBlockPublic && RdpBlockMinutes > EscalationMaxMinutes)
             throw new ArgumentException("Settings are outside the safe supported range.");
         if (PrivateDistinctPorts is < 10 or > 500 || PrivateMinimumAttempts is < 20 or > 10000 ||
             PrivateMinimumDeniedPorts is < 3 or > 500 ||
@@ -41,7 +52,10 @@ public sealed class DefenderSettings
         MinimumAttempts = PrivateMinimumAttempts ?? MinimumAttempts,
         MinimumDeniedPorts = PrivateMinimumDeniedPorts ?? MinimumDeniedPorts,
         WindowSeconds = WindowSeconds, BlockMinutes = PrivateBlockMinutes ?? BlockMinutes,
-        ObserveOnly = ObserveOnly, AutoBlockUdp = AutoBlockUdp, AutoBlockIpv6 = AutoBlockIpv6, Whitelist = new List<string>(Whitelist)
+        ObserveOnly = ObserveOnly, AutoBlockUdp = AutoBlockUdp, AutoBlockIpv6 = AutoBlockIpv6,
+        EscalateRepeatBlocks = EscalateRepeatBlocks, EscalationMaxMinutes = EscalationMaxMinutes, EscalationWindowHours = EscalationWindowHours,
+        RdpDetectionEnabled = RdpDetectionEnabled, RdpFailureThreshold = RdpFailureThreshold, RdpWindowSeconds = RdpWindowSeconds,
+        RdpAutoBlockPublic = RdpAutoBlockPublic, RdpBlockMinutes = RdpBlockMinutes, Whitelist = new List<string>(Whitelist)
     };
 }
 
@@ -57,6 +71,9 @@ public static class PrivateAllowlist
             DistinctPorts = settings.DistinctPorts, MinimumAttempts = settings.MinimumAttempts,
             MinimumDeniedPorts = settings.MinimumDeniedPorts, WindowSeconds = settings.WindowSeconds,
             BlockMinutes = settings.BlockMinutes, ObserveOnly = settings.ObserveOnly, AutoBlockUdp = settings.AutoBlockUdp, AutoBlockIpv6 = settings.AutoBlockIpv6,
+            EscalateRepeatBlocks = settings.EscalateRepeatBlocks, EscalationMaxMinutes = settings.EscalationMaxMinutes, EscalationWindowHours = settings.EscalationWindowHours,
+            RdpDetectionEnabled = settings.RdpDetectionEnabled, RdpFailureThreshold = settings.RdpFailureThreshold, RdpWindowSeconds = settings.RdpWindowSeconds,
+            RdpAutoBlockPublic = settings.RdpAutoBlockPublic, RdpBlockMinutes = settings.RdpBlockMinutes,
             PrivateDistinctPorts = settings.PrivateDistinctPorts, PrivateMinimumAttempts = settings.PrivateMinimumAttempts,
             PrivateMinimumDeniedPorts = settings.PrivateMinimumDeniedPorts, PrivateSlowWindowSeconds = settings.PrivateSlowWindowSeconds,
             PrivateBlockMinutes = settings.PrivateBlockMinutes, Whitelist = new List<string>(settings.Whitelist)
@@ -72,7 +89,7 @@ public static class PrivateAllowlist
 }
 
 public sealed record TrafficEvent(long RecordId, DateTimeOffset Time, string Source, int Port, int EventId, int Protocol = 6,
-    int SourcePort = 0, string Destination = "", bool IsOutbound = false);
+    int SourcePort = 0, string Destination = "", bool IsOutbound = false, int LogonType = 0);
 public sealed record ScanFinding(string Ip, int DistinctPorts, int Attempts, int DeniedPorts,
     DateTimeOffset? FirstObservedUtc = null, DateTimeOffset? LastObservedUtc = null,
     int? PacketDropEvents = null, int? DeniedConnectionEvents = null, int? AllowedConnectionEvents = null, int Protocol = 6);

@@ -19,6 +19,14 @@ public sealed class ControlSettings
     public bool ObserveOnly { get; set; }
     public bool AutoBlockUdp { get; set; }
     public bool AutoBlockIpv6 { get; set; }
+    public bool EscalateRepeatBlocks { get; set; }
+    public int EscalationMaxMinutes { get; set; } = 1440;
+    public int EscalationWindowHours { get; set; } = 168;
+    public bool RdpDetectionEnabled { get; set; }
+    public int RdpFailureThreshold { get; set; } = 5;
+    public int RdpWindowSeconds { get; set; } = 300;
+    public bool RdpAutoBlockPublic { get; set; }
+    public int RdpBlockMinutes { get; set; } = 30;
     public int? PrivateDistinctPorts { get; set; }
     public int? PrivateMinimumAttempts { get; set; }
     public int? PrivateMinimumDeniedPorts { get; set; }
@@ -57,6 +65,19 @@ public sealed class ControlBlock
 }
 
 public sealed record ControlPolicyCapacity(string Name, int Sources, int Events, int Buckets, long Drops, string LastReason);
+public sealed record ControlRdpAlert(string Ip, int Failures, DateTimeOffset FirstUtc, DateTimeOffset LastUtc);
+
+public sealed class ControlLivePacket
+{
+    public DateTimeOffset Time { get; set; }
+    public string Source { get; set; } = "";
+    public int SourcePort { get; set; }
+    public string Destination { get; set; } = "";
+    public int DestinationPort { get; set; }
+    public string Protocol { get; set; } = "";
+    public string Flags { get; set; } = "";
+    public string TimeLabel => Time.ToLocalTime().ToString("HH:mm:ss.fff");
+}
 
 public sealed class ControlSnapshot
 {
@@ -69,12 +90,17 @@ public sealed class ControlSnapshot
     public long? PacketCaptureDropped { get; set; }
     public long? OutboundFlowRecords { get; set; }
     public long? KnownResponseEvents { get; set; }
+    public long AllowedSourceEvents { get; set; }
+    public long SpecialSourceEvents { get; set; }
     public long OutboundFlowDrops { get; set; }
+    public long LiveCaptureOverwritten { get; set; }
+    public List<ControlLivePacket> LivePackets { get; set; } = [];
     public List<ControlPolicyCapacity> PolicyCapacity { get; set; } = [];
     public ControlSettings Settings { get; set; } = new();
     public List<ControlBlock> Blocks { get; set; } = [];
     public List<ControlAlert> Alerts { get; set; } = [];
     public List<ControlAlert> PublicObservations { get; set; } = [];
+    public List<ControlRdpAlert> RdpAlerts { get; set; } = [];
     public List<string> Events { get; set; } = [];
 }
 
@@ -90,6 +116,7 @@ public sealed class ControlResponse
     public bool Success { get; set; }
     public string Message { get; set; } = "";
     public ControlSnapshot? Snapshot { get; set; }
+    public List<string> History { get; set; } = [];
 }
 
 internal static class ControlClient
@@ -101,7 +128,7 @@ internal static class ControlClient
 
     public static async Task<ControlResponse> SendAsync(ControlRequest request)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(request.Action == "status" ? 10 : 180));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(request.Action is "status" or "capture" or "history" ? 10 : 180));
         using var pipe = new NamedPipeClientStream(".", "ScanBlockerControl", PipeDirection.InOut,
             PipeOptions.Asynchronous, TokenImpersonationLevel.Impersonation);
         await pipe.ConnectAsync(timeout.Token);

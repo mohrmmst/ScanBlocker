@@ -60,7 +60,7 @@ public partial class MainWindow : Window
     private static string GetApplicationVersion()
     {
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        return "v" + (version is null ? "?" : $"{version.Major}.{version.Minor}.{version.Build}");
+        return "v" + (version is null ? "?" : $"{version.Major}.{version.Minor}");
     }
 
     private void ShowPanel() { Show(); WindowState = WindowState.Normal; Activate(); }
@@ -139,6 +139,7 @@ public partial class MainWindow : Window
         InvestigationPage.Visibility = tag == "investigation" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
         HelpPage.Visibility = tag == "help" ? Visibility.Visible : Visibility.Collapsed;
+        CapturePage.Visibility = tag == "capture" ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = tag switch
         {
             "blocks" => LanguageManager.T("آی‌پی‌های مسدود", "Blocked IPs"),
@@ -147,6 +148,7 @@ public partial class MainWindow : Window
             "investigation" => LanguageManager.T("بررسی IP", "IP investigation"),
             "settings" => LanguageManager.T("سیاست و فهرست مجاز", "Policy and allowlist"),
             "help" => LanguageManager.T("راهنمای برنامه", "User guide"),
+            "capture" => LanguageManager.T("نمایش زندهٔ بسته‌ها", "Live packet view"),
             _ => LanguageManager.T("داشبورد امنیتی", "Security dashboard")
         };
         SelectNavigation(tag);
@@ -183,6 +185,12 @@ public partial class MainWindow : Window
             button.HorizontalContentAlignment = LanguageManager.English ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         InvestigationNav.Content = LanguageManager.T("بررسی IP", "IP investigation");
         HelpNav.Content = LanguageManager.T("راهنما", "Help");
+        CaptureCardHeading.Text = LanguageManager.T("دریافت بسته‌های شبکه", "Network packet capture");
+        OpenCaptureButton.Content = LanguageManager.T("مشاهدهٔ زندهٔ TCP/IP", "View live TCP/IP");
+        CaptureHeading.Text = LanguageManager.T("نمایش زندهٔ TCP و UDP بر IPv4", "Live TCP and UDP IPv4 packets");
+        CaptureDescription.Text = LanguageManager.T("بسته‌های قابل دریافت روی رابط‌های محلی؛ ۲۰۰ بستهٔ اخیر، به‌روزرسانی هر ۵ ثانیه. این نما همهٔ ترافیک شبکه، IPv6 یا محتوای بسته را نشان نمی‌دهد.", "Packets visible on local interfaces; latest 200, refreshed every 5 seconds. This view does not include all network traffic, IPv6 or packet payloads.");
+        var captureHeaders = new[] { LanguageManager.T("زمان", "Time"), LanguageManager.T("مبدأ", "Source"), LanguageManager.T("پورت مبدأ", "Src port"), LanguageManager.T("مقصد", "Destination"), LanguageManager.T("پورت مقصد", "Dst port"), LanguageManager.T("پروتکل", "Protocol"), LanguageManager.T("پرچم", "Flags") };
+        for (int i = 0; i < captureHeaders.Length; i++) CaptureGrid.Columns[i].Header = captureHeaders[i];
         HelpHeading.Text = LanguageManager.T("راهنمای ScanBlocker", "ScanBlocker user guide");
         HelpSubtitle.Text = LanguageManager.T("از شروع کار تا تنظیم سیاست‌ها و بررسی هشدارها", "From getting started to policies and alerts");
         HelpItems.ItemsSource = HelpContent.GetSections();
@@ -192,10 +200,26 @@ public partial class MainWindow : Window
         InvestigationTitle.Text = LanguageManager.T("بررسی آدرس IP", "Investigate an IP address");
         InvestigationSubtitle.Text = LanguageManager.T("آدرس را وارد کنید تا وضعیت فعلی و رویدادهای اخیر نمایش داده شود.", "Enter an address to see current status and recent events.");
         EventSearch.ToolTip = LanguageManager.T("جست‌وجو در رویدادهای اخیر", "Search recent events");
+        LoadHistoryButton.Content = LanguageManager.T("بارگذاری تاریخچه", "Load history");
+        ExportHistoryButton.Content = LanguageManager.T("خروجی CSV", "Export CSV");
+        HistoryHint.Text = LanguageManager.T("با متن، IP یا تاریخ جست‌وجو کنید؛ تاریخچه تا ۴۰۰ خط اخیر گزارش سرویس را می‌خواند.", "Search by text, IP or date; history loads up to 400 recent service log lines.");
         InvestigationSearch.ToolTip = LanguageManager.T("آدرس IP", "IP address");
         PrivatePolicyTitle.Text = LanguageManager.T("سیاست مستقل شبکه داخلی", "Independent internal network policy");
         AutoBlockUdpInput.Content = LanguageManager.T("مسدودسازی خودکار اسکن UDP عمومی (در غیر این صورت فقط اعلان)", "Automatically block public UDP scans (otherwise alert only)");
         AutoBlockIpv6Input.Content = LanguageManager.T("مسدودسازی خودکار اسکن IPv6 عمومی (در غیر این صورت فقط اعلان)", "Automatically block public IPv6 scans (otherwise alert only)");
+        EscalateRepeatInput.Content = LanguageManager.T("افزایش مدت مسدودی خودکار عمومی برای تکرار (پیش‌فرض خاموش)", "Escalate repeated automatic public blocks (off by default)");
+        EscalationMaxLabel.Text = LanguageManager.T("سقف مدت افزایشی، دقیقه", "Maximum escalated duration, minutes");
+        EscalationWindowLabel.Text = LanguageManager.T("بازهٔ تکرار، ساعت", "Repeat window, hours");
+        RdpPolicyHeading.Text = LanguageManager.T("ورود ناموفق از راه دور", "Failed remote-interactive logons");
+        RdpPolicyHint.Text = LanguageManager.T("فقط رویداد امنیتی ۴۶۲۵ با نوع ورود ۱۰؛ ثبت ناموفق ورود باید در ویندوز فعال باشد. همهٔ خطاهای RDP/NLA پوشش داده نمی‌شوند. پیش‌فرض فقط مشاهده است.", "Security event 4625, logon type 10 only; Windows failure auditing must be enabled. Not all RDP/NLA failures are covered. Observe only by default.");
+        RdpDetectionInput.Content = LanguageManager.T("فعال‌سازی تشخیص ورود ناموفق از راه دور", "Enable failed remote-interactive logon detection");
+        RdpAutoBlockInput.Content = LanguageManager.T("مسدودسازی خودکار IP عمومی؛ شبکه داخلی فقط با تأیید", "Automatically block public IPs; private IPs require confirmation");
+        RdpThresholdLabel.Text = LanguageManager.T("حداقل خطا (۲ تا ۱۰۰۰)", "Failure threshold (2–1000)");
+        RdpWindowLabel.Text = LanguageManager.T("بازه، ثانیه (۳۰ تا ۳۶۰۰)", "Window, seconds (30–3600)");
+        RdpDurationLabel.Text = LanguageManager.T("مدت مسدودی، دقیقه (۱ تا ۱۰۰۸۰)", "Block duration, minutes (1–10080)");
+        RdpAlertsTitle.Text = LanguageManager.T("ورودهای ناموفق از راه دور", "Failed remote-interactive logons");
+        RdpAlertsHint.Text = LanguageManager.T("رویداد ۴۶۲۵، نوع ۱۰؛ این تشخیص همهٔ خطاهای RDP را پوشش نمی‌دهد.", "Event 4625, type 10; not all RDP failures are covered.");
+        BlockRdpButton.Content = LanguageManager.T("مسدود کردن IP انتخاب‌شده", "Block selected IP");
         PrivatePolicyHelp.Text = LanguageManager.T("خالی: استفاده از آستانه یا مدت عمومی؛ پنجرهٔ آهستهٔ خالی: ۹۰۰ ثانیه. IP داخلی فقط با انتخاب شما مسدود می‌شود.", "Blank: inherit public threshold or duration; a blank slow window means 900 seconds. Internal IPs require your decision to block.");
         PrivatePortsLabel.Text = LanguageManager.T("پورت‌های متمایز داخلی (۱۰ تا ۵۰۰)", "Internal distinct ports (10–500)");
         PrivateEventsLabel.Text = LanguageManager.T("حداقل رویداد داخلی (۲۰ تا ۱۰۰۰۰)", "Internal minimum events (20–10000)");
@@ -235,6 +259,12 @@ public partial class MainWindow : Window
 
     private void UpdateModeButton() => ModeButton.Content = ThemeManager.IsDark ? "☀" : "☾";
 
+    private async void OpenCapture_Click(object sender, RoutedEventArgs e)
+    {
+        Navigate(new Button { Tag = "capture" }, new RoutedEventArgs());
+        await RefreshAsync();
+    }
+
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
     private async Task RefreshAsync()
@@ -244,17 +274,19 @@ public partial class MainWindow : Window
         _busy = true;
         try
         {
-            var result = await ControlClient.SendAsync(new ControlRequest { Action = "status" });
+            var result = await ControlClient.SendAsync(new ControlRequest { Action = _currentPage == "capture" ? "capture" : "status" });
             if (!result.Success || result.Snapshot is null) throw new InvalidOperationException(result.Message);
             Display(result.Snapshot);
         }
         catch (Exception ex)
         {
             _connected = false;
+            if (_currentPage == "capture") { CaptureGrid.ItemsSource = null; CaptureStatus.Text = LanguageManager.T("اتصال به سرویس قطع است؛ نمایش زنده متوقف شد.", "Service disconnected; live view stopped."); }
             SaveButton.IsEnabled = false;
             UnblockButton.IsEnabled = false;
             BlockPrivateButton.IsEnabled = false;
             AllowPrivateButton.IsEnabled = false;
+            BlockRdpButton.IsEnabled = false;
             SideStatus.Text = LanguageManager.T("اتصال برقرار نیست", "Disconnected");
             HealthText.Text = LanguageManager.T("قطع", "Offline");
             BlockCountText.Text = "—";
@@ -272,6 +304,11 @@ public partial class MainWindow : Window
     private void Display(ControlSnapshot snapshot)
     {
         _latestSnapshot = snapshot;
+        if (_currentPage == "capture")
+        {
+            CaptureGrid.ItemsSource = snapshot.LivePackets;
+            CaptureStatus.Text = LanguageManager.T($"رابط فعال: {snapshot.PacketCaptureInterfaces ?? 0} | خطای رابط: {snapshot.PacketCaptureFailures ?? 0} | بستهٔ جایگزین‌شده در بافر: {snapshot.LiveCaptureOverwritten:N0}", $"Active interfaces: {snapshot.PacketCaptureInterfaces ?? 0} | Interface errors: {snapshot.PacketCaptureFailures ?? 0} | Buffer entries overwritten: {snapshot.LiveCaptureOverwritten:N0}");
+        }
         CheckNotifications(snapshot);
         _connected = true;
         SaveButton.IsEnabled = true;
@@ -287,6 +324,8 @@ public partial class MainWindow : Window
                 $"Experimental TCP/IPv4 capture: {snapshot.PacketCaptureInterfaces} active interfaces, {snapshot.PacketCaptureFailures} failures, {snapshot.PacketCaptureParsed:N0} packets since service startup, {snapshot.PacketCaptureDropped:N0} dropped samples. Observe only.");
         if (snapshot.KnownResponseEvents is not null)
             PacketCaptureText.Text += LanguageManager.T($"\nمجموع پاسخ‌های تطبیق‌یافته از شروع سرویس: {snapshot.KnownResponseEvents:N0}", $"\nMatched outbound responses since service startup: {snapshot.KnownResponseEvents:N0}");
+        PacketCaptureText.Text += LanguageManager.T($"\nاستثنا از شروع سرویس: فهرست مجاز {snapshot.AllowedSourceEvents:N0}، مبدأ ویژه یا نامعتبر {snapshot.SpecialSourceEvents:N0}.",
+            $"\nExcluded since startup: allowlisted sources {snapshot.AllowedSourceEvents:N0}; special or invalid sources {snapshot.SpecialSourceEvents:N0}.");
         foreach (var capacity in snapshot.PolicyCapacity)
             PacketCaptureText.Text += LanguageManager.T(
                 $"\n{capacity.Name}: مبدأ {capacity.Sources:N0}، رویداد فعال {capacity.Events:N0} در {capacity.Buckets:N0} گروه؛ افت تجمعی {capacity.Drops:N0}" + (capacity.Drops > 0 ? $" ({capacity.LastReason})" : ""),
@@ -304,6 +343,10 @@ public partial class MainWindow : Window
         string? selectedAlertIp = (AlertsGrid.SelectedItem as ControlAlert)?.Ip;
         BlocksGrid.ItemsSource = snapshot.Blocks;
         AlertsGrid.ItemsSource = snapshot.Alerts;
+        string? selectedRdpIp = (RdpAlertsGrid.SelectedItem as ControlRdpAlert)?.Ip;
+        RdpAlertsGrid.ItemsSource = snapshot.RdpAlerts;
+        RdpAlertsGrid.SelectedItem = snapshot.RdpAlerts.FirstOrDefault(x => x.Ip == selectedRdpIp);
+        BlockRdpButton.IsEnabled = _connected && RdpAlertsGrid.SelectedItem is ControlRdpAlert;
         BlocksGrid.SelectedItem = snapshot.Blocks.FirstOrDefault(x => x.Ip == selectedBlockIp);
         AlertsGrid.SelectedItem = snapshot.Alerts.FirstOrDefault(x => x.Ip == selectedAlertIp);
         AlertsSummary.Text = snapshot.Alerts.Count == 0 ? LanguageManager.T("هشدار داخلی ثبت نشده است.", "No internal alerts.") : LanguageManager.T($"{snapshot.Alerts.Count} هشدار داخلی؛ برای بررسی به بخش هشدارهای شبکه داخلی بروید.", $"{snapshot.Alerts.Count} internal alerts; open Internal alerts to review.");
@@ -320,6 +363,14 @@ public partial class MainWindow : Window
         ObserveOnlyInput.IsChecked = snapshot.Settings.ObserveOnly;
         AutoBlockUdpInput.IsChecked = snapshot.Settings.AutoBlockUdp;
         AutoBlockIpv6Input.IsChecked = snapshot.Settings.AutoBlockIpv6;
+        EscalateRepeatInput.IsChecked = snapshot.Settings.EscalateRepeatBlocks;
+        EscalationMaxInput.Text = snapshot.Settings.EscalationMaxMinutes.ToString();
+        EscalationWindowInput.Text = snapshot.Settings.EscalationWindowHours.ToString();
+        RdpDetectionInput.IsChecked = snapshot.Settings.RdpDetectionEnabled;
+        RdpAutoBlockInput.IsChecked = snapshot.Settings.RdpAutoBlockPublic;
+        RdpThresholdInput.Text = snapshot.Settings.RdpFailureThreshold.ToString();
+        RdpWindowInput.Text = snapshot.Settings.RdpWindowSeconds.ToString();
+        RdpDurationInput.Text = snapshot.Settings.RdpBlockMinutes.ToString();
         PrivatePortsInput.Text = snapshot.Settings.PrivateDistinctPorts?.ToString() ?? "";
         PrivateEventsInput.Text = snapshot.Settings.PrivateMinimumAttempts?.ToString() ?? "";
         PrivateDeniedInput.Text = snapshot.Settings.PrivateMinimumDeniedPorts?.ToString() ?? "";
@@ -331,6 +382,32 @@ public partial class MainWindow : Window
         _settingsLoaded = true;
     }
 
+    private List<string>? _loadedHistory;
+
+    private async void LoadHistory_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var response = await ControlClient.SendAsync(new ControlRequest { Action = "history" });
+            if (!response.Success) throw new InvalidOperationException(response.Message);
+            _loadedHistory = response.History;
+            UpdateEvents();
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LanguageManager.T("خطای تاریخچه", "History error")); }
+    }
+
+    private void ExportHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "scanblocker-events.csv" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var rows = EventsList.Items.Cast<string>().Select(value => "\"" + value.Replace("\"", "\"\"") + "\"");
+            System.IO.File.WriteAllLines(dialog.FileName, new[] { "Event" }.Concat(rows), new System.Text.UTF8Encoding(true));
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LanguageManager.T("خطای خروجی", "Export error")); }
+    }
+
     private void EventSearch_Changed(object sender, TextChangedEventArgs e) => UpdateEvents();
     private void InvestigationSearch_Changed(object sender, TextChangedEventArgs e) => UpdateInvestigation();
 
@@ -338,7 +415,8 @@ public partial class MainWindow : Window
     {
         if (EventsList is null || EventSearch is null || _latestSnapshot is null) return;
         string query = EventSearch.Text.Trim();
-        EventsList.ItemsSource = _latestSnapshot.Events.Where(x => x.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+        var source = _loadedHistory ?? _latestSnapshot.Events;
+        EventsList.ItemsSource = source.Where(x => x.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     private void UpdateInvestigation()
@@ -372,6 +450,7 @@ public partial class MainWindow : Window
             {
                 "private-needs-decision" => LanguageManager.T("IP داخلی؛ منتظر تصمیم کاربر", "Private IP; awaiting user decision"),
                 "trusted-service" => LanguageManager.T("سرویس مورد اعتماد؛ فقط مشاهده", "Trusted service; observation only"),
+                "udp-conservative" => LanguageManager.T("UDP با سیاست محتاطانه فقط مشاهده شد؛ هویت سرویس تأیید نشده است", "UDP observed under conservative policy; service identity not verified"),
                 "policy-observe" => LanguageManager.T("سیاست فعلی مسدودسازی خودکار را مجاز نمی‌کند", "Current policy does not allow automatic blocking"),
                 "slow-scan" => LanguageManager.T("اسکن آهسته؛ فقط مشاهده", "Slow scan; observation only"),
                 _ => LanguageManager.T("دلیل تصمیم در داده موجود نیست", "Decision reason not available")
@@ -413,6 +492,22 @@ public partial class MainWindow : Window
         catch (Exception ex) { MessageBox.Show(ex.Message, "ScanBlocker"); }
     }
 
+    private void RdpAlertsSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        BlockRdpButton.IsEnabled = _connected && RdpAlertsGrid.SelectedItem is ControlRdpAlert;
+
+    private async void BlockRdp_Click(object sender, RoutedEventArgs e)
+    {
+        if (RdpAlertsGrid.SelectedItem is not ControlRdpAlert alert) return;
+        if (MessageBox.Show(LanguageManager.T($"IP {alert.Ip} با مدت سیاست ورود ناموفق مسدود شود؟", $"Block {alert.Ip} for the failed-logon policy duration?"), "ScanBlocker", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            var response = await ControlClient.SendAsync(new ControlRequest { Action = "blockRdp", Ip = alert.Ip });
+            if (!response.Success) throw new InvalidOperationException(response.Message);
+            if (response.Snapshot is not null) Display(response.Snapshot);
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LanguageManager.T("خطای مسدودسازی", "Block error")); }
+    }
+
     private async void BlockPrivate_Click(object sender, RoutedEventArgs e)
     {
         if (AlertsGrid.SelectedItem is not ControlAlert alert) return;
@@ -435,6 +530,16 @@ public partial class MainWindow : Window
 
     private async void SaveSettings_Click(object sender, RoutedEventArgs e)
     {
+        if (!int.TryParse(EscalationMaxInput.Text, out int escalationMax) || !int.TryParse(EscalationWindowInput.Text, out int escalationWindow))
+        {
+            MessageBox.Show(LanguageManager.T("سقف و بازهٔ تکرار باید عدد صحیح باشند.", "Escalation cap and repeat window must be whole numbers."), "ScanBlocker");
+            return;
+        }
+        if (!int.TryParse(RdpThresholdInput.Text, out int rdpThreshold) || !int.TryParse(RdpWindowInput.Text, out int rdpWindow) || !int.TryParse(RdpDurationInput.Text, out int rdpDuration))
+        {
+            MessageBox.Show(LanguageManager.T("مقادیر سیاست ورود ناموفق باید عدد صحیح باشند.", "Failed-logon policy values must be whole numbers."), "ScanBlocker");
+            return;
+        }
         if (!TryOptionalInt(PrivatePortsInput.Text, out int? privatePorts) || !TryOptionalInt(PrivateEventsInput.Text, out int? privateEvents) ||
             !TryOptionalInt(PrivateDeniedInput.Text, out int? privateDenied) || !TryOptionalInt(PrivateSlowInput.Text, out int? privateSlow) ||
             !TryOptionalInt(PrivateDurationInput.Text, out int? privateDuration))
@@ -460,6 +565,9 @@ public partial class MainWindow : Window
             DistinctPorts = ports, MinimumAttempts = attempts, MinimumDeniedPorts = denied,
             WindowSeconds = window, ObserveOnly = ObserveOnlyInput.IsChecked == true,
             AutoBlockUdp = AutoBlockUdpInput.IsChecked == true, AutoBlockIpv6 = AutoBlockIpv6Input.IsChecked == true,
+            EscalateRepeatBlocks = EscalateRepeatInput.IsChecked == true, EscalationMaxMinutes = escalationMax, EscalationWindowHours = escalationWindow,
+            RdpDetectionEnabled = RdpDetectionInput.IsChecked == true, RdpAutoBlockPublic = RdpAutoBlockInput.IsChecked == true,
+            RdpFailureThreshold = rdpThreshold, RdpWindowSeconds = rdpWindow, RdpBlockMinutes = rdpDuration,
             BlockMinutes = InfiniteBlockInput.IsChecked == true
                 ? 0 : int.Parse(DurationInput.Text),
             PrivateDistinctPorts = privatePorts, PrivateMinimumAttempts = privateEvents, PrivateMinimumDeniedPorts = privateDenied,

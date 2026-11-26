@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:primitives="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework"
-        Title="ScanBlocker | Security Console" Width="1180" Height="760" MinWidth="990" MinHeight="650"
+        Title="ScanBlocker | Security Console" Icon="Assets/Branding/ScanBlocker.ico" Width="1180" Height="760" MinWidth="990" MinHeight="650"
         WindowStartupLocation="CenterScreen" FontFamily="./Assets/Fonts/#Vazirmatn" FontSize="13" Background="{DynamicResource PageBrush}" FlowDirection="RightToLeft">
     <Window.Resources>
         <Style x:Key="SidebarButton" TargetType="Button">
@@ -111,9 +111,34 @@
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
             <Setter Property="Padding" Value="8"/>
-            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+                <Grid Margin="0,0,0,3">
+                    <Border CornerRadius="11" Margin="0,3,0,-3" Background="#320D2331"/>
+                    <Border x:Name="InputSurface" CornerRadius="11" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                        <Border.Effect><DropShadowEffect Color="#263A50" BlurRadius="7" ShadowDepth="2" Opacity="0.16"/></Border.Effect>
+                        <ScrollViewer x:Name="PART_ContentHost"/>
+                    </Border>
+                </Grid>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="InputSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="InputSurface" Property="Opacity" Value="0.5"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushTheme}"/>
+            <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource SidebarHover}"/></Trigger>
+                <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource SidebarSelected}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Trigger></Style.Triggers>
         </Style>
         <Style TargetType="DataGrid">
+            <Setter Property="RowHeaderWidth" Value="0"/>
+            <Setter Property="ColumnHeaderHeight" Value="42"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="RowBackground" Value="{DynamicResource CardBrush}"/><Setter Property="AlternatingRowBackground" Value="{DynamicResource FieldBrush}"/>
             <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource BorderBrushTheme}"/><Setter Property="VerticalGridLinesBrush" Value="{DynamicResource BorderBrushTheme}"/>
@@ -137,9 +162,7 @@
                     <StackPanel DockPanel.Dock="Top">
                         <Grid Margin="20,24,18,20" FlowDirection="LeftToRight">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="46"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Width="40" Height="40" CornerRadius="14" Background="{DynamicResource Accent}" BorderBrush="#70FFFFFF" BorderThickness="1">
-                                <Viewbox Width="22" Height="22"><Canvas Width="24" Height="24"><Path Stroke="White" StrokeThickness="1.8" StrokeLineJoin="Round" Data="M12,3 L20,6 20,11 C20,16 17,19 12,21 C7,19 4,16 4,11 L4,6 Z M8,12 L11,15 16,9"/></Canvas></Viewbox>
-                            </Border>
+                            <Image Width="40" Height="40" Source="Assets/Branding/shield-transparent.png" Stretch="Uniform"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,0,0">
                                 <TextBlock Text="SCANBLOCKER" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource SidebarText}"/>
                                 <TextBlock Text="SECURITY CONSOLE" FontSize="9" Foreground="{DynamicResource SidebarMuted}" Margin="0,2,0,0"/>
@@ -147,7 +170,7 @@
                         </Grid>
                         <Border Height="1" Margin="18,0" Background="#30FFFFFF"/>
                         <DockPanel Margin="18,16,18,9" FlowDirection="LeftToRight">
-                            <TextBlock x:Name="AppVersionText" DockPanel.Dock="Left" Text="v1.1.4" Foreground="{DynamicResource SidebarMuted}" FontSize="10" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="AppVersionText" DockPanel.Dock="Left" Text="v1.3" Foreground="{DynamicResource SidebarMuted}" FontSize="10" VerticalAlignment="Center"/>
                             <TextBlock Text="{DynamicResource Loc0}" Foreground="{DynamicResource SidebarMuted}" FontSize="11" HorizontalAlignment="Right"/>
                         </DockPanel>
                         <Button x:Name="DashboardNav" Content="{DynamicResource Loc1}" Tag="dashboard" Style="{StaticResource SidebarButton}" Click="Navigate"/>
@@ -201,15 +224,27 @@
                                 <TextBlock x:Name="PolicySummary" Text="{DynamicResource Loc23}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,13,0,0"/>
                             </StackPanel></Border>
                             <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="{DynamicResource Loc24}" FontSize="17" FontWeight="SemiBold"/><TextBlock x:Name="AlertsSummary" Text="—" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Accent}"/></StackPanel></Border>
+                            <Border Style="{StaticResource Card}"><StackPanel><TextBlock x:Name="CaptureCardHeading" FontSize="17" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="PacketCaptureText" Text="—" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0"/>
+                                <Button x:Name="OpenCaptureButton" Style="{StaticResource ActionButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OpenCapture_Click"/>
+                            </StackPanel></Border>
                             <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="{DynamicResource Loc25}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
                                 <TextBlock x:Name="ErrorText" Text="—" TextWrapping="Wrap" Foreground="#B74337" Margin="0,13,0,0"/>
                                 <TextBlock x:Name="SystemHealthText" Text="..." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0" FlowDirection="LeftToRight"/>
-                                <TextBlock x:Name="PacketCaptureText" Text="—" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0"/>
+
                                 <TextBlock x:Name="ConnectionHelp" Text="{DynamicResource Loc26}"
                                            TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0" Visibility="Collapsed"/>
                             </StackPanel></Border>
                         </StackPanel>
                     </ScrollViewer>
+                </Grid>
+                <Grid x:Name="CapturePage" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,14"><TextBlock x:Name="CaptureHeading" FontSize="24" FontWeight="Bold"/><TextBlock x:Name="CaptureDescription" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/></StackPanel>
+                    <TextBlock x:Name="CaptureStatus" Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
+                    <Border Grid.Row="2" Style="{StaticResource Card}" Padding="12"><DataGrid x:Name="CaptureGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" EnableRowVirtualization="True" BorderThickness="0" FlowDirection="LeftToRight" GridLinesVisibility="Horizontal">
+                        <DataGrid.Columns><DataGridTextColumn Header="Time" Binding="{Binding TimeLabel}" Width="100"/><DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="*"/><DataGridTextColumn Header="Src port" Binding="{Binding SourcePort}" Width="90"/><DataGridTextColumn Header="Destination" Binding="{Binding Destination}" Width="*"/><DataGridTextColumn Header="Dst port" Binding="{Binding DestinationPort}" Width="90"/><DataGridTextColumn Header="Protocol" Binding="{Binding Protocol}" Width="90"/><DataGridTextColumn Header="Flags" Binding="{Binding Flags}" Width="65"/></DataGrid.Columns>
+                    </DataGrid></Border>
                 </Grid>
                 <Grid x:Name="BlocksPage" Visibility="Collapsed">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -231,7 +266,13 @@
                 </Grid>
                 <Grid x:Name="EventsPage" Visibility="Collapsed">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                    <TextBlock Text="{DynamicResource Loc30}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource Ink}" Margin="0,0,0,18"/>
+                    <DockPanel Margin="0,0,0,18">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" FlowDirection="LeftToRight">
+                            <Button x:Name="LoadHistoryButton" Style="{StaticResource ActionButton}" Click="LoadHistory_Click" Margin="4,0"/>
+                            <Button x:Name="ExportHistoryButton" Style="{StaticResource ActionButton}" Click="ExportHistory_Click" Margin="4,0"/>
+                        </StackPanel>
+                        <StackPanel><TextBlock Text="{DynamicResource Loc30}" FontSize="24" FontWeight="Bold"/><TextBlock x:Name="HistoryHint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/></StackPanel>
+                    </DockPanel>
                     <TextBox x:Name="EventSearch" Grid.Row="1" Margin="0,0,0,12" TextChanged="EventSearch_Changed" ToolTip="Search"/>
                     <Border Grid.Row="2" Style="{StaticResource Card}"><ListBox x:Name="EventsList" BorderThickness="0" FontFamily="Consolas" FontSize="13" FlowDirection="LeftToRight"/></Border>
                 </Grid>
@@ -242,7 +283,7 @@
                     <Border Grid.Row="2" Style="{StaticResource Card}"><ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="InvestigationResult" TextWrapping="Wrap" FontSize="14"/></ScrollViewer></Border>
                 </Grid>
                 <Grid x:Name="AlertsPage" Visibility="Collapsed">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel Margin="0,0,0,18">
                         <Button x:Name="AllowPrivateButton" DockPanel.Dock="Left" Content="{DynamicResource LocAllow}" Style="{StaticResource ActionButton}" Margin="8,0,0,0" Click="AllowPrivate_Click" IsEnabled="False"/>
                         <Button x:Name="BlockPrivateButton" DockPanel.Dock="Left" Content="{DynamicResource Loc31}" Style="{StaticResource ActionButton}" Click="BlockPrivate_Click" IsEnabled="False"/>
@@ -253,6 +294,13 @@
                             <DataGrid.Columns><DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="*"/><DataGridTextColumn Header="Detected UTC" Binding="{Binding DetectedUtc}" Width="*"/><DataGridTextColumn Header="Ports" Binding="{Binding DistinctPorts}" Width="*"/><DataGridTextColumn Header="Attempts" Binding="{Binding Attempts}" Width="*"/><DataGridTextColumn Header="Denied ports" Binding="{Binding DeniedPorts}" Width="*"/></DataGrid.Columns>
                         </DataGrid>
                     </Border>
+                    <DockPanel Grid.Row="2" Margin="0,0,0,8">
+                        <Button x:Name="BlockRdpButton" DockPanel.Dock="Left" Style="{StaticResource ActionButton}" Click="BlockRdp_Click" IsEnabled="False"/>
+                        <StackPanel Margin="18,0"><TextBlock x:Name="RdpAlertsTitle" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="RdpAlertsHint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                    </DockPanel>
+                    <Border Grid.Row="3" Style="{StaticResource Card}" Padding="12"><DataGrid x:Name="RdpAlertsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" BorderThickness="0" FlowDirection="LeftToRight" SelectionChanged="RdpAlertsSelectionChanged">
+                        <DataGrid.Columns><DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="*"/><DataGridTextColumn Header="Failures" Binding="{Binding Failures}" Width="*"/><DataGridTextColumn Header="First UTC" Binding="{Binding FirstUtc}" Width="*"/><DataGridTextColumn Header="Last UTC" Binding="{Binding LastUtc}" Width="*"/></DataGrid.Columns>
+                    </DataGrid></Border>
                 </Grid>
                 <ScrollViewer x:Name="SettingsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
@@ -271,7 +319,23 @@
                             <TextBlock x:Name="ResponsePolicyHeading" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,14"/>
                             <CheckBox x:Name="ObserveOnlyInput" Content="{DynamicResource LocObserveOnly}" Margin="0,4,0,14"/>
                             <CheckBox x:Name="AutoBlockUdpInput" Margin="0,4,0,14"/>
-                            <CheckBox x:Name="AutoBlockIpv6Input" Margin="0,4,0,8"/>
+                            <CheckBox x:Name="AutoBlockIpv6Input" Margin="0,4,0,14"/>
+                            <CheckBox x:Name="EscalateRepeatInput" Margin="0,4,0,14"/>
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="5,0,5,4"><TextBlock x:Name="EscalationMaxLabel" TextWrapping="Wrap"/><TextBox x:Name="EscalationMaxInput" Margin="0,6,0,0"/></StackPanel>
+                                <StackPanel Margin="5,0,5,4"><TextBlock x:Name="EscalationWindowLabel" TextWrapping="Wrap"/><TextBox x:Name="EscalationWindowInput" Margin="0,6,0,0"/></StackPanel>
+                            </UniformGrid>
+                        </StackPanel></Border>
+                        <Border Style="{StaticResource Card}"><StackPanel>
+                            <TextBlock x:Name="RdpPolicyHeading" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="RdpPolicyHint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="RdpDetectionInput" Margin="0,4,0,12"/>
+                            <CheckBox x:Name="RdpAutoBlockInput" Margin="0,4,0,12"/>
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="5,0,5,12"><TextBlock x:Name="RdpThresholdLabel" TextWrapping="Wrap"/><TextBox x:Name="RdpThresholdInput" Margin="0,6,0,0"/></StackPanel>
+                                <StackPanel Margin="5,0,5,12"><TextBlock x:Name="RdpWindowLabel" TextWrapping="Wrap"/><TextBox x:Name="RdpWindowInput" Margin="0,6,0,0"/></StackPanel>
+                                <StackPanel Margin="5,0,5,0"><TextBlock x:Name="RdpDurationLabel" TextWrapping="Wrap"/><TextBox x:Name="RdpDurationInput" Margin="0,6,0,0"/></StackPanel>
+                            </UniformGrid>
                         </StackPanel></Border>
                         <Border Style="{StaticResource Card}"><StackPanel>
                             <TextBlock x:Name="PrivatePolicyTitle" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,5"/>
