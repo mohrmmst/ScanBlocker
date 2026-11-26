@@ -35,6 +35,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        MaxHeight = SystemParameters.MaximizedPrimaryScreenHeight;
+        MaxWidth = SystemParameters.MaximizedPrimaryScreenWidth;
+        StateChanged += (_, _) => UpdateMaximizeButton();
         _tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         _tray.Text = "ScanBlocker";
         _tray.Visible = true;
@@ -606,5 +609,19 @@ public partial class MainWindow : Window
             if (response.Snapshot is not null) Display(response.Snapshot);
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, LanguageManager.T("خطای رفع مسدودی", "Unblock error")); }
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void Maximize_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void UpdateMaximizeButton()
+    {
+        if (MaximizeButton is null) return;
+        MaximizeButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+        MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "Restore" : "Maximize";
     }
 }

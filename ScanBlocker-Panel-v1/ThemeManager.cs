@@ -50,9 +50,9 @@ public static class ThemeManager
         var lightCards = new[] { "#FFFCFB", "#FBFEFF", "#FBFFFD", "#FEFCFF", "#FCFEFF" };
         var lightSidebars = new[] { "#FBE0DA", "#D8F0F6", "#D9F4E9", "#E9DFF9", "#DCEBFA" };
         var lightSelected = new[] { "#F5C5BA", "#B6E2ED", "#B9E9D7", "#D5C4F0", "#BEDBF7" };
-        var lightHover = new[] { "#F8D2CA", "#C9EAF1", "#C9EEDF", "#E0D2F6", "#CEE5FA" };
+        var lightHover = new[] { "#FCEAE5", "#E2F5F9", "#E3F8F0", "#EFE7FC", "#E6F1FC" };
         var darkSelected = new[] { "#A47778", "#6495A3", "#659D90", "#927CAB", "#718DB2" };
-        var darkHover = new[] { "#906E70", "#588390", "#588A80", "#806F94", "#607B9D" };
+        var darkHover = new[] { "#72575D", "#3F6372", "#3F6861", "#635575", "#445C7D" };
         SetBrush("PageBrush", IsDark ? darkBackgrounds[ThemeIndex] : lightBackgrounds[ThemeIndex]);
         SetBrush("CardBrush", IsDark ? darkCards[ThemeIndex] : lightCards[ThemeIndex]);
         SetBrush("SidebarBrush", IsDark ? darkSidebars[ThemeIndex] : lightSidebars[ThemeIndex]);

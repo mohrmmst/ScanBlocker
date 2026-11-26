@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>Package</OutputType>
     <Platform>x64</Platform>
-    <OutputName>ScanBlocker-1.4-x64</OutputName>
+    <OutputName>ScanBlocker-1.5-x64</OutputName>
     <DefineConstants>PayloadRoot=$(MSBuildThisFileDirectory)payload</DefineConstants>
     <DebugType>none</DebugType>
   </PropertyGroup>
