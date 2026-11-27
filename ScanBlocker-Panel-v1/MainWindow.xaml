@@ -7,7 +7,7 @@
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize" AllowsTransparency="False"
         FontFamily="./Assets/Fonts/#Vazirmatn" FontSize="13" Background="{DynamicResource PageBrush}" FlowDirection="RightToLeft">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="40" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+        <shell:WindowChrome CaptionHeight="52" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
         <Style x:Key="WindowControlButton" TargetType="Button">
@@ -205,7 +205,7 @@
                         </Grid>
                         <Border Height="1" Margin="18,0" Background="#30FFFFFF"/>
                         <DockPanel Margin="18,16,18,9" FlowDirection="LeftToRight">
-                            <TextBlock x:Name="AppVersionText" DockPanel.Dock="Left" Text="v1.6" Foreground="{DynamicResource SidebarMuted}" FontSize="10" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="AppVersionText" DockPanel.Dock="Left" Text="v1.7" Foreground="{DynamicResource SidebarMuted}" FontSize="10" VerticalAlignment="Center"/>
                             <TextBlock Text="{DynamicResource Loc0}" Foreground="{DynamicResource SidebarMuted}" FontSize="11" HorizontalAlignment="Right"/>
                         </DockPanel>
                         <Button x:Name="DashboardNav" Content="{DynamicResource Loc1}" Tag="dashboard" Style="{StaticResource SidebarButton}" Click="Navigate"/>
@@ -230,7 +230,7 @@
             </Grid>
         </Border>
         <Grid x:Name="ContentRoot" Grid.Column="1" FlowDirection="RightToLeft">
-            <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="52"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <Border Background="{DynamicResource TopBrush}" BorderBrush="{DynamicResource BorderBrushTheme}" BorderThickness="0,0,0,1">
                 <DockPanel Margin="16,0,0,0" FlowDirection="LeftToRight">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -238,19 +238,17 @@
                         <Button x:Name="MaximizeButton" Content="&#xE922;" Style="{StaticResource WindowControlButton}" Click="Maximize_Click" ToolTip="Maximize" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
                         <Button x:Name="CloseButton" Content="&#xE8BB;" Style="{StaticResource WindowCloseButton}" Click="CloseWindow_Click" ToolTip="Close" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
                     </StackPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" FlowDirection="LeftToRight" VerticalAlignment="Center" Margin="0,0,16,0" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button x:Name="LanguageButton" Content="EN" ToolTip="فارسی / English" Click="Language_Click" Style="{StaticResource ActionButton}" Margin="0,0,10,0" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                        <Button x:Name="ModeButton" Content="☀" ToolTip="{DynamicResource Loc8}" Width="44" Padding="4,8" Click="Mode_Click" Style="{StaticResource ActionButton}" Margin="0,0,10,0" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                        <ComboBox x:Name="ThemeSelector" Width="155" MinHeight="40" FlowDirection="LeftToRight" Style="{StaticResource ThemeCombo}" SelectionChanged="Theme_Changed" VerticalContentAlignment="Center" ToolTip="{DynamicResource Loc9}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <ComboBoxItem Tag="#CB5B50" Content="{DynamicResource Loc10}"/><ComboBoxItem Tag="#087D9B" Content="{DynamicResource Loc11}"/><ComboBoxItem Tag="#09846C" Content="{DynamicResource Loc12}"/><ComboBoxItem Tag="#8057BE" Content="{DynamicResource Loc13}"/><ComboBoxItem Tag="#2878CC" Content="{DynamicResource Loc14}"/>
+                        </ComboBox>
+                        <Button Content="{DynamicResource Loc15}" Click="Refresh_Click" Style="{StaticResource ActionButton}" Margin="10,0,0,0" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                    </StackPanel>
                 </DockPanel>
             </Border>
-            <DockPanel Grid.Row="1" Margin="26,22,26,0" FlowDirection="LeftToRight">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" FlowDirection="LeftToRight" VerticalAlignment="Center">
-                    <Button x:Name="LanguageButton" Content="EN" ToolTip="فارسی / English" Click="Language_Click" Style="{StaticResource ActionButton}" Margin="0,0,10,0"/>
-                    <Button x:Name="ModeButton" Content="☀" ToolTip="{DynamicResource Loc8}" Width="44" Padding="4,8" Click="Mode_Click" Style="{StaticResource ActionButton}" Margin="0,0,10,0"/>
-                    <ComboBox x:Name="ThemeSelector" Width="155" MinHeight="40" FlowDirection="LeftToRight" Style="{StaticResource ThemeCombo}" SelectionChanged="Theme_Changed" VerticalContentAlignment="Center" ToolTip="{DynamicResource Loc9}">
-                        <ComboBoxItem Tag="#CB5B50" Content="{DynamicResource Loc10}"/><ComboBoxItem Tag="#087D9B" Content="{DynamicResource Loc11}"/><ComboBoxItem Tag="#09846C" Content="{DynamicResource Loc12}"/><ComboBoxItem Tag="#8057BE" Content="{DynamicResource Loc13}"/><ComboBoxItem Tag="#2878CC" Content="{DynamicResource Loc14}"/>
-                    </ComboBox>
-                    <Button Content="{DynamicResource Loc15}" Click="Refresh_Click" Style="{StaticResource ActionButton}" Margin="10,0,0,0"/>
-                </StackPanel>
-            </DockPanel>
-            <Grid Grid.Row="2" Margin="26,18,26,12">
+            <Grid Grid.Row="1" Margin="26,24,26,12">
                 <Grid x:Name="DashboardPage">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
