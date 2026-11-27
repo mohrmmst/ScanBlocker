@@ -143,17 +143,6 @@ public partial class MainWindow : Window
         SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
         HelpPage.Visibility = tag == "help" ? Visibility.Visible : Visibility.Collapsed;
         CapturePage.Visibility = tag == "capture" ? Visibility.Visible : Visibility.Collapsed;
-        PageTitle.Text = tag switch
-        {
-            "blocks" => LanguageManager.T("آی‌پی‌های مسدود", "Blocked IPs"),
-            "alerts" => LanguageManager.T("هشدارهای شبکه داخلی", "Internal alerts"),
-            "events" => LanguageManager.T("رویدادها", "Events"),
-            "investigation" => LanguageManager.T("بررسی IP", "IP investigation"),
-            "settings" => LanguageManager.T("سیاست و فهرست مجاز", "Policy and allowlist"),
-            "help" => LanguageManager.T("راهنمای برنامه", "User guide"),
-            "capture" => LanguageManager.T("نمایش زندهٔ بسته‌ها", "Live packet view"),
-            _ => LanguageManager.T("داشبورد امنیتی", "Security dashboard")
-        };
         SelectNavigation(tag);
     }
 
@@ -183,7 +172,6 @@ public partial class MainWindow : Window
     {
         LanguageButton.Content = LanguageManager.English ? "فا" : "EN";
         ContentRoot.FlowDirection = LanguageManager.English ? FlowDirection.LeftToRight : FlowDirection.RightToLeft;
-        TitleStack.FlowDirection = ContentRoot.FlowDirection;
         foreach (var button in new[] { DashboardNav, BlocksNav, AlertsNav, InvestigationNav, EventsNav, SettingsNav, HelpNav })
             button.HorizontalContentAlignment = LanguageManager.English ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         InvestigationNav.Content = LanguageManager.T("بررسی IP", "IP investigation");

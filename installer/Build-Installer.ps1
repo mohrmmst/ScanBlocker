@@ -43,7 +43,7 @@ Write-Host "Installer ready: $(Join-Path $output 'ScanBlocker-Setup.exe')"
 
 & dotnet build (Join-Path $PSScriptRoot 'ScanBlocker.Msi.wixproj') -c Release -v:q
 if ($LASTEXITCODE -ne 0) { throw 'MSI build failed.' }
-$msi = Join-Path $PSScriptRoot 'bin/x64/Release/ScanBlocker-1.5-x64.msi'
+$msi = Join-Path $PSScriptRoot 'bin/x64/Release/ScanBlocker-1.6-x64.msi'
 if (-not (Test-Path $msi)) { throw "MSI output not found: $msi" }
-Copy-Item $msi (Join-Path $output 'ScanBlocker-1.5-x64.msi') -Force
-Write-Host "MSI ready: $(Join-Path $output 'ScanBlocker-1.5-x64.msi')"
+Copy-Item $msi (Join-Path $output 'ScanBlocker-1.6-x64.msi') -Force
+Write-Host "MSI ready: $(Join-Path $output 'ScanBlocker-1.6-x64.msi')"
