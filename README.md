@@ -43,7 +43,7 @@
 
 هر دو artifact در هر نسخه منتشر می‌شوند، همراه با `ScanBlocker-Setup-x64.exe` / `ScanBlocker-Setup-x86.exe` و یک فایل چک‌سام ترکیبی `SHA256SUMS.txt` که همهٔ artifactهای هر دو معماری را پوشش می‌دهد. نصب‌کنندهٔ MSI self-contained است؛ نیازی به نصب جداگانهٔ .NET نیست.
 
-برای اعتبارسناد فایل دانلودشده، هش SHA-256 آن را در PowerShell بگیرید:
+برای اعتبارسنجی فایل دانلودشده، هش SHA-256 آن را در PowerShell بگیرید:
 
 ```powershell
 Get-FileHash .\ScanBlocker-2.2.0-x64.msi -Algorithm SHA256
