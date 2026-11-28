@@ -5,7 +5,9 @@
     <Platform Condition="'$(Platform)' == ''">x64</Platform>
     <!-- MSI file name; defaults to ScanBlocker-<platform>, overridable with -p:OutputName=... -->
     <OutputName Condition="'$(OutputName)' == ''">ScanBlocker-$(Platform)</OutputName>
-    <DefineConstants>PayloadRoot=$(MSBuildThisFileDirectory)payload</DefineConstants>
+    <!-- Version defaults to Directory.Build.props <Version>; Build-Installer.ps1 passes -p:Version=...
+         explicitly. Forwarded to WiX as preprocessor variable $(var.Version) for Package/@Version. -->
+    <DefineConstants>PayloadRoot=$(MSBuildThisFileDirectory)payload;Version=$(Version)</DefineConstants>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>

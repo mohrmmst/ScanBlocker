@@ -12,7 +12,7 @@ permissions:
 jobs:
   build-release:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,12 +37,16 @@ jobs:
 
       - name: Build installer
         shell: pwsh
-        run: .\installer\Build-Installer.ps1
+        run: |
+          if (Test-Path installer\output) { Remove-Item installer\output -Recurse -Force }
+          .\installer\Build-Installer.ps1 -Arch x64
+          .\installer\Build-Installer.ps1 -Arch x86
 
       - name: Checksums
         shell: pwsh
         run: |
-          $files = Get-ChildItem installer\output\*.msi, installer\output\*.exe -ErrorAction SilentlyContinue
+          # One combined SHA256SUMS.txt covering both architectures (x64 + x86 MSIs and Setup exes).
+          $files = Get-ChildItem installer\output\*.msi, installer\output\*.exe -ErrorAction SilentlyContinue | Sort-Object Name
           $files | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Tee-Object installer\output\SHA256SUMS.txt
 
       - name: Upload artifacts

@@ -15,9 +15,9 @@
 
     <DebugType>portable</DebugType>
 
-    <Version>2.1.0</Version>
-    <AssemblyVersion>2.1.0.0</AssemblyVersion>
-    <FileVersion>2.1.0.0</FileVersion>
+    <Version>2.2.0</Version>
+    <AssemblyVersion>2.2.0.0</AssemblyVersion>
+    <FileVersion>2.2.0.0</FileVersion>
 
     <Product>ScanBlocker</Product>
     <Description>Windows host scan detection and firewall response.</Description>

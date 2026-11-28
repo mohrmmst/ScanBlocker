@@ -24,13 +24,18 @@ The panel and service talk over a restricted named pipe (Administrators + LocalS
 
 ## Requirements
 
-- Windows 10/11 x64 (Windows ARM is not supported/tested).
+- Windows 10/11 or Windows Server on x64 or x86 where .NET 10 for Windows is supported (Windows ARM is not supported/tested); pick the installer matching your architecture.
 - To build: .NET SDK 10 (pinned via `global.json`), PowerShell 7+ recommended, WiX Toolset v6 for the MSI.
 - To run the installed app: Administrator rights are required for firewall/service changes (UAC prompt).
 
 ## Install
 
-Download the latest `ScanBlocker-<version>-x64.msi` from [GitHub Releases](https://github.com/mohrmmst/ScanBlocker/releases) and run it. Approve the UAC prompt.
+Download the latest release from [GitHub Releases](https://github.com/mohrmmst/ScanBlocker/releases) and run the MSI matching your architecture. Approve the UAC prompt.
+
+- `ScanBlocker-<version>-x64.msi` — 64-bit Windows 10/11 and Windows Server (x64).
+- `ScanBlocker-<version>-x86.msi` — 32-bit Windows 10/11 and Windows Server (x86).
+
+Both artifacts are published per release together with `ScanBlocker-Setup-x64.exe` / `ScanBlocker-Setup-x86.exe` and one combined `SHA256SUMS.txt` checksum file covering all artifacts. Windows Server is supported on matching architecture wherever .NET 10 for Windows is supported.
 
 The installer:
 
@@ -49,11 +54,12 @@ dotnet build ScanBlocker.slnx -c Release
 # Test
 dotnet test ScanBlocker.slnx -c Release -v q
 
-# Build installer (requires WiX v6)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer\Build-Installer.ps1
+# Build installer (requires WiX v6); -Arch x64 (default) or -Arch x86
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer\Build-Installer.ps1 -Arch x64
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer\Build-Installer.ps1 -Arch x86
 ```
 
-Installer outputs land in `installer/output/` (`ScanBlocker-Setup.exe` and `ScanBlocker-<version>-x64.msi`). CI builds and tests on `windows-latest` for every push and PR; tagged releases build the MSI and publish a GitHub Release with checksums.
+Installer outputs land in `installer/output/` (`ScanBlocker-Setup-<arch>.exe` and `ScanBlocker-<version>-<arch>.msi`, i.e. `ScanBlocker-<version>-x64.msi` + `ScanBlocker-<version>-x86.msi`; MSIs are also left in `installer/bin/<arch>/Release/`). CI builds and tests on `windows-latest` for every push and PR; tagged releases build both x64 and x86 MSIs and publish a GitHub Release with a combined `SHA256SUMS.txt`.
 
 ## Repository layout
 

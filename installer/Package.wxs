@@ -11,7 +11,9 @@
   <?define PanelComponentGuid = "05e94f7d-5f8c-463d-bddf-58b98c43f051" ?>
 <?endif?>
 
-  <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="2.1.0"
+  <!-- Version comes from the MSBuild Version property (Directory.Build.props, overridable with -p:Version=...);
+       wired to the WiX preprocessor variable by ScanBlocker.Msi.wixproj DefineConstants. -->
+  <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="$(var.Version)"
            UpgradeCode="ac68c7a5-0dbd-4c8e-a4f7-45d766677cdf" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of ScanBlocker is already installed." />
     <MediaTemplate EmbedCab="yes" />
