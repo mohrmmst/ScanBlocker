@@ -1,8 +1,10 @@
 <Project Sdk="WixToolset.Sdk/6.0.2">
   <PropertyGroup>
     <OutputType>Package</OutputType>
-    <Platform>x64</Platform>
-    <OutputName>ScanBlocker-2.1-x64</OutputName>
+    <!-- Build platform/bitness; defaults to x64, overridable with -p:Platform=x86 (WiX -arch follows Platform). -->
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <!-- MSI file name; defaults to ScanBlocker-<platform>, overridable with -p:OutputName=... -->
+    <OutputName Condition="'$(OutputName)' == ''">ScanBlocker-$(Platform)</OutputName>
     <DefineConstants>PayloadRoot=$(MSBuildThisFileDirectory)payload</DefineConstants>
     <DebugType>none</DebugType>
   </PropertyGroup>

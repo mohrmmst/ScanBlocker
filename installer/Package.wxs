@@ -1,4 +1,16 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <!-- Component identity is per-architecture: x64 keeps its original GUIDs for upgrade
+       continuity; x86 uses distinct stable GUIDs so a 32-bit package never shares a
+       component identity with the 64-bit package. -->
+<?if $(sys.BUILDARCH) = "x86" ?>
+  <?define ServiceComponentGuid = "9ce212db-b3b1-43f3-be21-4ce5b0fd3160" ?>
+  <?define PanelComponentGuid = "209e08c3-e59f-4195-a37a-74dca319e031" ?>
+<?else?>
+  <?define ServiceComponentGuid = "c869138b-b76f-4c2e-b9ef-b2dbb6140719" ?>
+  <?define PanelComponentGuid = "05e94f7d-5f8c-463d-bddf-58b98c43f051" ?>
+<?endif?>
+
   <Package Name="ScanBlocker" Manufacturer="ScanBlocker" Version="2.1.0"
            UpgradeCode="ac68c7a5-0dbd-4c8e-a4f7-45d766677cdf" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of ScanBlocker is already installed." />
@@ -7,10 +19,12 @@
     <StandardDirectory Id="ProgramMenuFolder" />
     <StandardDirectory Id="DesktopFolder" />
 
-    <StandardDirectory Id="ProgramFiles64Folder">
+    <!-- WiX v4+ resolves ProgramFiles6432Folder per package bitness:
+         64-bit package -> Program Files; 32-bit package -> Program Files (x86). -->
+    <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="INSTALLFOLDER" Name="ScanBlocker">
         <Directory Id="SERVICEDIR" Name="service">
-          <Component Id="ServiceComponent" Guid="c869138b-b76f-4c2e-b9ef-b2dbb6140719">
+          <Component Id="ServiceComponent" Guid="$(var.ServiceComponentGuid)">
             <File Id="ServiceFile" Source="$(var.PayloadRoot)\service\ScanBlocker.Service.exe" KeyPath="yes" />
             <File Source="$(var.PayloadRoot)\service\emergency-disarm.ps1" />
             <File Source="$(var.PayloadRoot)\service\diagnose-health.ps1" />
@@ -25,7 +39,7 @@
           </Component>
         </Directory>
         <Directory Id="PANELDIR" Name="panel">
-          <Component Id="PanelComponent" Guid="05e94f7d-5f8c-463d-bddf-58b98c43f051">
+          <Component Id="PanelComponent" Guid="$(var.PanelComponentGuid)">
             <File Id="PanelFile" Source="$(var.PayloadRoot)\panel\ScanBlocker.exe" KeyPath="yes">
               <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="ScanBlocker"
                         Description="ScanBlocker Security Console" WorkingDirectory="PANELDIR" Advertise="yes" Icon="ScanBlockerIcon.exe" />
