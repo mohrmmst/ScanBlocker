@@ -1,26 +1,84 @@
 # ScanBlocker
 
-ابزار ویندوزی پایش اسکن پورت ورودی با سرویس دائمی، پنل WPF و بستهٔ نصب MSI. سورس قدیمی `ScanBlocker.ps1` و نمونه‌های Host/Engine برای مراجعه باقی مانده‌اند؛ مسیر اصلی محصول `src/ScanBlocker.Service` و `ScanBlocker-Panel-v1` است.
+ScanBlocker is a Windows host-protection tool that detects inbound port scans and reacts to them. It is built from three parts that ship together in a single MSI installer:
 
-## وضعیت فعلی — ۱٫۱٫۳، ۱۵ نوامبر ۲۰۲۶
+- **Windows service** (`src/ScanBlocker.Service`) that reads Windows Filtering Platform (WFP) events from the Security log and manages temporary firewall blocks.
+- **WPF control panel** (`ScanBlocker-Panel-v1`) with a glass-themed dashboard, alerts, history, policy settings, and a live packet view.
+- **MSI installer** (`installer/`) built with WiX v6 that installs the service, panel, shortcuts, and startup task.
 
-نسخهٔ ۱٫۱٫۳ شامل تجمیع رویدادهای پرتکرار، تخلیهٔ سریع‌تر دسته‌های پر، بازیابی ظرفیت منقضی‌شده، نمایش آمار ظرفیت در پنل و بازیابی خودکار سرویس است. بستهٔ MSI ساخته و روی میزبان توسعه نصب شده و ۲۰۲ آزمون خودکار موفق بوده‌اند. گزارش دقیق اصلاح پایداری و حدود اعتبارسنجی در `docs/STABILITY_1.1.3.fa.md` است؛ مستندات نسخه‌های ۱٫۰٫۷ و ۱٫۰٫۹ تاریخی‌اند.
+The panel and service talk over a restricted named pipe (Administrators + LocalSystem only). The service runs as `LocalSystem` and is the only component that changes firewall rules.
 
-## نصب و اجرا
+> [!IMPORTANT]
+> ScanBlocker changes Windows Firewall rules, enables security auditing, and installs a LocalSystem service. Test it in a lab or on a non-critical machine before using it on production traffic. See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
-در ویندوز x64، فایل `installer/output/ScanBlocker-1.1.3-x64.msi` را اجرا و درخواست دسترسی مدیر ویندوز را تأیید کنید. نصب‌کننده سرویس خودکار `ScanBlockerDefender` را با حساب LocalSystem نصب و اجرا می‌کند، پنل را در Program Files و میانبرهای آن را در دسکتاپ و Start Menu قرار می‌دهد. وظیفهٔ `ScanBlockerTray` پنل را هنگام ورود اعضای گروه Administrators کنار ساعت اجرا می‌کند؛ با بستن پنجره، پنل کنار ساعت باقی می‌ماند. اجرای معمولی `ScanBlocker.exe` درخواست دسترسی UAC را به طور خودکار نمایش می‌دهد؛ برای تغییر قوانین فایروال تأیید این درخواست لازم است.
+## Features
 
-سرویس رویدادهای WFP دفتر Security را می‌خواند و ممیزی Filtering Platform Connection و Filtering Platform Packet Drop را هنگام شروع فعال می‌کند. پیش‌فرض تنها آی‌پی IPv4 عمومی با دست‌کم ۲۰ پورت متفاوت، ۴۰ تلاش، ۸ پورت ردشده در ۳۰ ثانیه و فعالیت در بیش از ۲ ثانیه را مسدود می‌کند. اتصال تکراری معمول به چند پورت، ترافیک صرفاً مجاز، آدرس‌های فهرست مجاز از این سیاست عبور می‌کنند. اسکن IPv4 خصوصی در پنل هشدار می‌دهد و فقط با انتخاب و تأیید کاربر مسدود می‌شود. آستانه‌ها و فهرست مجاز در پنل قابل تنظیم‌اند. تشخیص به فعال بودن ثبت رویدادهای WFP و ظرفیت دفتر Security وابسته است؛ پیش از استفادهٔ عملی روی ترافیک سازمانی، سیاست را در محیط خود ارزیابی کنید.
+- Inbound scan detection based on distinct ports, attempt count, denied ports, and time window.
+- Separate policy for internal (private) vs public sources: internal scans raise an alert and require your approval to block; public scans can be blocked automatically.
+- Trusted/UDP-conservative handling so common services are observed and alerted instead of being blacklisted immediately.
+- Temporary blocks with expiry, optional escalation for repeat offenders, and an allowlist (IP and CIDR).
+- Failed-logon detection for RDP (Security 4625, logon type 10), SQL Server (Application 18456), and FTP/cleartext (Security 4625, logon type 8), each with independent settings and an observe-only default.
+- Searchable history (up to 400 recent service log lines) with CSV export.
+- Health diagnostics for the service, firewall, Event Log, and audit policy.
+- Emergency disarm script that removes only rules owned by ScanBlocker.
 
-مدت مسدودی از یک دقیقه به بالا قابل تنظیم است. گزینهٔ «تا رفع دستی» مقدار صفر را ذخیره می‌کند و مسدودی را تا رفع از بخش آی‌پی‌های مسدود نگه می‌دارد. سرویس وضعیت قوانین را در `%ProgramData%\ScanBlocker` نگه می‌دارد و انقضای قوانین موقت را حتی وقتی پنل بسته است بررسی می‌کند. ارتباط پنل و سرویس از named pipe محدود به مدیران و LocalSystem انجام می‌شود.
+## Requirements
 
-## ساخت و آزمون
+- Windows 10/11 x64 (Windows ARM is not supported/tested).
+- To build: .NET SDK 10 (pinned via `global.json`), PowerShell 7+ recommended, WiX Toolset v6 for the MSI.
+- To run the installed app: Administrator rights are required for firewall/service changes (UAC prompt).
+
+## Install
+
+Download the latest `ScanBlocker-<version>-x64.msi` from [GitHub Releases](https://github.com/mohrmmst/ScanBlocker/releases) and run it. Approve the UAC prompt.
+
+The installer:
+
+- Installs and starts the `ScanBlockerDefender` service (LocalSystem, automatic start, auto-restart on failure).
+- Installs the panel under `Program Files\ScanBlocker` and creates Start Menu + Desktop shortcuts.
+- Registers `ScanBlockerTray` to launch the panel at logon for Administrators.
+
+Uninstall via Windows Settings → Apps, or `msiexec /x {ProductCode}`. Uninstall removes the service and installed files but keeps `%ProgramData%\ScanBlocker` data and any active firewall rules; remove blocks from the panel before uninstalling.
+
+## Build from source
 
 ```powershell
-dotnet test src/ScanBlocker.Tests/ScanBlocker.Tests.csproj -c Release
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer/Build-Installer.ps1
+# Build
+dotnet build ScanBlocker.slnx -c Release
+
+# Test
+dotnet test ScanBlocker.slnx -c Release -v q
+
+# Build installer (requires WiX v6)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer\Build-Installer.ps1
 ```
 
-اسکریپت ساخت، سرویس و پنل را برای `win-x64` به شکل self-contained منتشر می‌کند و فایل‌های `ScanBlocker-Setup.exe` و `ScanBlocker-1.1.3-x64.msi` را در `installer/output` می‌سازد. MSI با WiX v6 و افزونهٔ Util برای تنظیم بازیابی سرویس ساخته و اعتبارسنجی می‌شود. نصب یا اجرای سرویس، ممیزی امنیتی و فایروال ویندوز را تغییر می‌دهد؛ آزمون واحد چنین کاری نمی‌کند.
+Installer outputs land in `installer/output/` (`ScanBlocker-Setup.exe` and `ScanBlocker-<version>-x64.msi`). CI builds and tests on `windows-latest` for every push and PR; tagged releases build the MSI and publish a GitHub Release with checksums.
 
-برای نصب نسخهٔ MSI روی دستگاهی که نسخهٔ قدیمی با `ScanBlocker-Setup.exe` نصب شده، ابتدا همان نصب‌کننده را با `--uninstall` اجرا کنید؛ دو نصب‌کننده مالکیت مشترک سرویس را مدیریت نمی‌کنند. پیش از حذف نسخهٔ قدیمی از تنظیمات و وضعیت لازم پشتیبان بگیرید. MSI در حذف، سرویس و فایل‌های نصب‌شده را برمی‌دارد، اما داده‌های `%ProgramData%\ScanBlocker` و قوانین فعالِ ثبت‌شده در فایروال را نگه می‌دارد؛ قوانین را پیش از حذف از پنل رفع کنید.
+## Repository layout
+
+```
+src/ScanBlocker.Service/     Windows service (detection, enforcement, named pipe server)
+src/ScanBlocker.Contracts/   Shared contracts and decision policy
+src/ScanBlocker.Tests/       Unit tests
+src/Transport/               Named-pipe transport helpers
+ScanBlocker-Panel-v1/        WPF control panel
+installer/                   WiX MSI + build script
+tools/                       Operational and diagnostic PowerShell scripts
+docs/                        Stability, testing, and historical notes
+.github/                     CI, CodeQL, templates, Dependabot
+```
+
+Legacy/reference code (`ScanBlocker.Host`, `ScanBlocker.Engine`, `Harness`, `ScanBlocker.ps1`) is kept for history and is not part of the shipping product.
+
+## Documentation
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — dev setup, build/test, PR and commit conventions.
+- [SECURITY.md](SECURITY.md) — how to report vulnerabilities.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community expectations.
+- [CHANGELOG.md](CHANGELOG.md) — release notes.
+- [docs/](docs/) — stability reports and historical Persian notes (`docs/fa/`).
+
+## License
+
+[MIT](LICENSE) © 2026 mohrmmst

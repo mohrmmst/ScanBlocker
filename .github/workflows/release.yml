@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install WiX
+        run: dotnet tool install --global wix --version 6.*
+
+      - name: Add WiX to PATH
+        shell: pwsh
+        run: echo "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build solution
+        run: dotnet build ScanBlocker.slnx -c Release
+
+      - name: Test
+        run: dotnet test ScanBlocker.slnx -c Release --no-build -v q
+
+      - name: Build installer
+        shell: pwsh
+        run: .\installer\Build-Installer.ps1
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem installer\output\*.msi, installer\output\*.exe -ErrorAction SilentlyContinue
+          $files | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Tee-Object installer\output\SHA256SUMS.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanblocker-release
+          path: |
+            installer/output/*.msi
+            installer/output/*.exe
+            installer/output/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            installer/output/*.msi
+            installer/output/*.exe
+            installer/output/SHA256SUMS.txt

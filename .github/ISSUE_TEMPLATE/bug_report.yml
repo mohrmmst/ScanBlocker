@@ -1,0 +1,52 @@
+name: Bug report
+description: Report a bug or unexpected behavior
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not include secrets, private IP ranges you consider sensitive, or security exploit details. For vulnerabilities, use SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: ScanBlocker version
+      placeholder: "e.g. 2.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "e.g. Windows 11 24H2 x64"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / screenshots
+      description: Include relevant service/panel logs or screenshots. Redact sensitive data.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I am using the latest supported release or tested on the current main branch.
+          required: false
+        - label: This is not a security vulnerability report.
+          required: true

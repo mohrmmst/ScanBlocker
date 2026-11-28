@@ -6,18 +6,23 @@
 *.user
 *.suo
 *.pdb
+*.trx
 
 # Generated installation media and diagnostic logs
 installer/payload/
 installer/payload.zip
 installer/output/
 installer/*.log
-*.trx
 *.log
+
+# Local operational/diagnostic artifacts (keep scripts, ignore generated data)
 tools/*-result.json
+tools/*-result.txt
 tools/*-diagnostic.json
 tools/health-*.json
 tools/health-*.error.txt
+tools/service-status-*.json
+tools/wfp-public-investigation.json
 
 # Local archives and historical backup copies
 *.zip
@@ -28,3 +33,17 @@ backup-host-*/
 Host-Backups/
 ScanBlocker.Host-package/
 ScanBlocker.Engine-v1/
+
+# Secrets / certificates (never commit)
+*.pfx
+*.snk
+*.key
+*.pem
+secrets.json
+.env
+.env.*
+
+# OS noise
+Thumbs.db
+Desktop.ini
+.DS_Store
