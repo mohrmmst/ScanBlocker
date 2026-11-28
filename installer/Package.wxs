@@ -6,9 +6,11 @@
 <?if $(sys.BUILDARCH) = "x86" ?>
   <?define ServiceComponentGuid = "9ce212db-b3b1-43f3-be21-4ce5b0fd3160" ?>
   <?define PanelComponentGuid = "209e08c3-e59f-4195-a37a-74dca319e031" ?>
-<?else?>
+<?elseif $(sys.BUILDARCH) = "x64" ?>
   <?define ServiceComponentGuid = "c869138b-b76f-4c2e-b9ef-b2dbb6140719" ?>
   <?define PanelComponentGuid = "05e94f7d-5f8c-463d-bddf-58b98c43f051" ?>
+<?else?>
+  <?error unsupported arch ?>
 <?endif?>
 
   <!-- Version comes from the MSBuild Version property (Directory.Build.props, overridable with -p:Version=...);

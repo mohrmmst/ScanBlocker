@@ -54,7 +54,7 @@ Get-FileHash .\ScanBlocker-2.2.0-x64.msi -Algorithm SHA256
 ### نصب‌کننده چه می‌کند
 
 - سرویس `ScanBlockerDefender` را نصب و راه‌اندازی می‌کند (LocalSystem، شروع خودکار، راه‌اندازی مجدد خودکار پس از خطا).
-- پنل را زیر `Program Files\ScanBlocker` نصب می‌کند و میان‌برهای منوی Start و دسکتاپ می‌سازد.
+- پنل را زیر `Program Files\ScanBlocker` (x64) یا `Program Files (x86)\ScanBlocker` (x86) نصب می‌کند و میان‌برهای منوی Start و دسکتاپ می‌سازد.
 - وظیفهٔ `ScanBlockerTray` را برای اجرای پنل هنگام ورود Administrators ثبت می‌کند.
 
 ### حذف نصب

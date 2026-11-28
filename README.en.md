@@ -42,7 +42,7 @@ Both artifacts are published per release together with `ScanBlocker-Setup-x64.ex
 The installer:
 
 - Installs and starts the `ScanBlockerDefender` service (LocalSystem, automatic start, auto-restart on failure).
-- Installs the panel under `Program Files\ScanBlocker` and creates Start Menu + Desktop shortcuts.
+- Installs the panel under `Program Files\ScanBlocker` (x64) or `Program Files (x86)\ScanBlocker` (x86) and creates Start Menu + Desktop shortcuts.
 - Registers `ScanBlockerTray` to launch the panel at logon for Administrators.
 
 Uninstall via Windows Settings → Apps, or `msiexec /x {ProductCode}`. Uninstall removes the service and installed files but keeps `%ProgramData%\ScanBlocker` data and any active firewall rules; remove blocks from the panel before uninstalling.
