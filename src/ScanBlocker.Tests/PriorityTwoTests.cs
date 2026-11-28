@@ -41,10 +41,16 @@ public sealed class PriorityTwoTests
     {
         var settings = new DefenderSettings();
         Assert.False(settings.RdpDetectionEnabled); Assert.False(settings.RdpAutoBlockPublic); Assert.False(settings.EscalateRepeatBlocks);
+        Assert.False(settings.SqlDetectionEnabled); Assert.False(settings.SqlAutoBlockPublic);
+        Assert.False(settings.FtpDetectionEnabled); Assert.False(settings.FtpAutoBlockPublic);
         settings.RdpDetectionEnabled = true; settings.RdpAutoBlockPublic = true;
+        settings.SqlDetectionEnabled = true; settings.SqlAutoBlockPublic = true; settings.SqlBlockMinutes = 45;
+        settings.FtpDetectionEnabled = true; settings.FtpAutoBlockPublic = true; settings.FtpBlockMinutes = 60;
         settings.EscalateRepeatBlocks = true; settings.EscalationMaxMinutes = 120;
         var updated = PrivateAllowlist.Add(settings, "10.9.0.151");
         Assert.True(updated.RdpDetectionEnabled); Assert.True(updated.RdpAutoBlockPublic);
+        Assert.True(updated.SqlDetectionEnabled); Assert.True(updated.SqlAutoBlockPublic); Assert.Equal(45, updated.SqlBlockMinutes);
+        Assert.True(updated.FtpDetectionEnabled); Assert.True(updated.FtpAutoBlockPublic); Assert.Equal(60, updated.FtpBlockMinutes);
         Assert.True(updated.EscalateRepeatBlocks); Assert.Equal(120, updated.EscalationMaxMinutes);
     }
 }

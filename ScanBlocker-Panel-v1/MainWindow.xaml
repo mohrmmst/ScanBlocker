@@ -205,7 +205,7 @@
                         </Grid>
                         <Border Height="1" Margin="18,0" Background="#30FFFFFF"/>
                         <DockPanel Margin="18,16,18,9" FlowDirection="LeftToRight">
-                            <TextBlock x:Name="AppVersionText" DockPanel.Dock="Left" Text="v1.9" Foreground="{DynamicResource SidebarMuted}" FontSize="10" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="AppVersionText" DockPanel.Dock="Left" Text="v2.1" Foreground="{DynamicResource SidebarMuted}" FontSize="10" VerticalAlignment="Center"/>
                             <TextBlock Text="{DynamicResource Loc0}" Foreground="{DynamicResource SidebarMuted}" FontSize="11" HorizontalAlignment="Right"/>
                         </DockPanel>
                         <Button x:Name="DashboardNav" Content="{DynamicResource Loc1}" Tag="dashboard" Style="{StaticResource SidebarButton}" Click="Navigate"/>
@@ -325,7 +325,7 @@
                     <Border Grid.Row="2" Style="{StaticResource Card}"><ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="InvestigationResult" TextWrapping="Wrap" FontSize="14"/></ScrollViewer></Border>
                 </Grid>
                 <Grid x:Name="AlertsPage" Visibility="Collapsed">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <DockPanel Margin="0,0,0,18">
                         <Button x:Name="AllowPrivateButton" DockPanel.Dock="Left" Content="{DynamicResource LocAllow}" Style="{StaticResource ActionButton}" Margin="8,0,0,0" Click="AllowPrivate_Click" IsEnabled="False"/>
                         <Button x:Name="BlockPrivateButton" DockPanel.Dock="Left" Content="{DynamicResource Loc31}" Style="{StaticResource ActionButton}" Click="BlockPrivate_Click" IsEnabled="False"/>
@@ -341,6 +341,20 @@
                         <StackPanel Margin="18,0"><TextBlock x:Name="RdpAlertsTitle" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="RdpAlertsHint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/></StackPanel>
                     </DockPanel>
                     <Border Grid.Row="3" Style="{StaticResource Card}" Padding="12"><DataGrid x:Name="RdpAlertsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" BorderThickness="0" FlowDirection="LeftToRight" SelectionChanged="RdpAlertsSelectionChanged">
+                        <DataGrid.Columns><DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="*"/><DataGridTextColumn Header="Failures" Binding="{Binding Failures}" Width="*"/><DataGridTextColumn Header="First UTC" Binding="{Binding FirstUtc}" Width="*"/><DataGridTextColumn Header="Last UTC" Binding="{Binding LastUtc}" Width="*"/></DataGrid.Columns>
+                    </DataGrid></Border>
+                    <DockPanel Grid.Row="4" Margin="0,0,0,8">
+                        <Button x:Name="BlockSqlButton" DockPanel.Dock="Left" Style="{StaticResource ActionButton}" Click="BlockSql_Click" IsEnabled="False"/>
+                        <StackPanel Margin="18,0"><TextBlock x:Name="SqlAlertsTitle" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="SqlAlertsHint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                    </DockPanel>
+                    <Border Grid.Row="5" Style="{StaticResource Card}" Padding="12"><DataGrid x:Name="SqlAlertsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" BorderThickness="0" FlowDirection="LeftToRight" SelectionChanged="SqlAlertsSelectionChanged">
+                        <DataGrid.Columns><DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="*"/><DataGridTextColumn Header="Failures" Binding="{Binding Failures}" Width="*"/><DataGridTextColumn Header="First UTC" Binding="{Binding FirstUtc}" Width="*"/><DataGridTextColumn Header="Last UTC" Binding="{Binding LastUtc}" Width="*"/></DataGrid.Columns>
+                    </DataGrid></Border>
+                    <DockPanel Grid.Row="6" Margin="0,0,0,8">
+                        <Button x:Name="BlockFtpButton" DockPanel.Dock="Left" Style="{StaticResource ActionButton}" Click="BlockFtp_Click" IsEnabled="False"/>
+                        <StackPanel Margin="18,0"><TextBlock x:Name="FtpAlertsTitle" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="FtpAlertsHint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/></StackPanel>
+                    </DockPanel>
+                    <Border Grid.Row="7" Style="{StaticResource Card}" Padding="12"><DataGrid x:Name="FtpAlertsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" BorderThickness="0" FlowDirection="LeftToRight" SelectionChanged="FtpAlertsSelectionChanged">
                         <DataGrid.Columns><DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="*"/><DataGridTextColumn Header="Failures" Binding="{Binding Failures}" Width="*"/><DataGridTextColumn Header="First UTC" Binding="{Binding FirstUtc}" Width="*"/><DataGridTextColumn Header="Last UTC" Binding="{Binding LastUtc}" Width="*"/></DataGrid.Columns>
                     </DataGrid></Border>
                 </Grid>
@@ -377,6 +391,28 @@
                                 <StackPanel Margin="5,0,5,12"><TextBlock x:Name="RdpThresholdLabel" TextWrapping="Wrap"/><TextBox x:Name="RdpThresholdInput" Margin="0,6,0,0"/></StackPanel>
                                 <StackPanel Margin="5,0,5,12"><TextBlock x:Name="RdpWindowLabel" TextWrapping="Wrap"/><TextBox x:Name="RdpWindowInput" Margin="0,6,0,0"/></StackPanel>
                                 <StackPanel Margin="5,0,5,0"><TextBlock x:Name="RdpDurationLabel" TextWrapping="Wrap"/><TextBox x:Name="RdpDurationInput" Margin="0,6,0,0"/></StackPanel>
+                            </UniformGrid>
+                        </StackPanel></Border>
+                        <Border Style="{StaticResource Card}"><StackPanel>
+                            <TextBlock x:Name="SqlPolicyHeading" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="SqlPolicyHint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="SqlDetectionInput" Margin="0,4,0,12"/>
+                            <CheckBox x:Name="SqlAutoBlockInput" Margin="0,4,0,12"/>
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="5,0,5,12"><TextBlock x:Name="SqlThresholdLabel" TextWrapping="Wrap"/><TextBox x:Name="SqlThresholdInput" Margin="0,6,0,0"/></StackPanel>
+                                <StackPanel Margin="5,0,5,12"><TextBlock x:Name="SqlWindowLabel" TextWrapping="Wrap"/><TextBox x:Name="SqlWindowInput" Margin="0,6,0,0"/></StackPanel>
+                                <StackPanel Margin="5,0,5,0"><TextBlock x:Name="SqlDurationLabel" TextWrapping="Wrap"/><TextBox x:Name="SqlDurationInput" Margin="0,6,0,0"/></StackPanel>
+                            </UniformGrid>
+                        </StackPanel></Border>
+                        <Border Style="{StaticResource Card}"><StackPanel>
+                            <TextBlock x:Name="FtpPolicyHeading" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <TextBlock x:Name="FtpPolicyHint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="FtpDetectionInput" Margin="0,4,0,12"/>
+                            <CheckBox x:Name="FtpAutoBlockInput" Margin="0,4,0,12"/>
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="5,0,5,12"><TextBlock x:Name="FtpThresholdLabel" TextWrapping="Wrap"/><TextBox x:Name="FtpThresholdInput" Margin="0,6,0,0"/></StackPanel>
+                                <StackPanel Margin="5,0,5,12"><TextBlock x:Name="FtpWindowLabel" TextWrapping="Wrap"/><TextBox x:Name="FtpWindowInput" Margin="0,6,0,0"/></StackPanel>
+                                <StackPanel Margin="5,0,5,0"><TextBlock x:Name="FtpDurationLabel" TextWrapping="Wrap"/><TextBox x:Name="FtpDurationInput" Margin="0,6,0,0"/></StackPanel>
                             </UniformGrid>
                         </StackPanel></Border>
                         <Border Style="{StaticResource Card}"><StackPanel>

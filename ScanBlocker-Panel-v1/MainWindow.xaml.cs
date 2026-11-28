@@ -211,6 +211,26 @@ public partial class MainWindow : Window
         RdpAlertsTitle.Text = LanguageManager.T("ورودهای ناموفق از راه دور", "Failed remote-interactive logons");
         RdpAlertsHint.Text = LanguageManager.T("رویداد ۴۶۲۵، نوع ۱۰؛ این تشخیص همهٔ خطاهای RDP را پوشش نمی‌دهد.", "Event 4625, type 10; not all RDP failures are covered.");
         BlockRdpButton.Content = LanguageManager.T("مسدود کردن IP انتخاب‌شده", "Block selected IP");
+        SqlPolicyHeading.Text = LanguageManager.T("ورود ناموفق SQL Server", "Failed SQL Server logons");
+        SqlPolicyHint.Text = LanguageManager.T("رویداد Application با شناسهٔ 18456. فقط ورودهای ناموفق ثبت‌شدهٔ SQL Server را می‌خواند؛ پیش‌فرض فقط مشاهده است.", "Application event 18456. Reads only recorded SQL Server failed logons; observe only by default.");
+        SqlDetectionInput.Content = LanguageManager.T("فعال‌سازی تشخیص ورود ناموفق SQL Server", "Enable failed SQL Server logon detection");
+        SqlAutoBlockInput.Content = LanguageManager.T("مسدودسازی خودکار IP عمومی؛ شبکه داخلی فقط با تأیید", "Automatically block public IPs; private IPs require confirmation");
+        SqlThresholdLabel.Text = LanguageManager.T("حداقل خطا (۲ تا ۱۰۰۰)", "Failure threshold (2-1000)");
+        SqlWindowLabel.Text = LanguageManager.T("پنجرهٔ زمانی (۳۰ تا ۳۶۰۰)", "Window, seconds (30-3600)");
+        SqlDurationLabel.Text = LanguageManager.T("مدت مسدودی، دقیقه (۱ تا ۱۰۰۸۰)", "Block duration, minutes (1-10080)");
+        SqlAlertsTitle.Text = LanguageManager.T("ورودهای ناموفق SQL Server", "Failed SQL Server logons");
+        SqlAlertsHint.Text = LanguageManager.T("رویداد 18456 در Application log؛ IP از پیام رویداد استخراج می‌شود.", "Application event 18456; IP is parsed from the event message.");
+        BlockSqlButton.Content = LanguageManager.T("مسدود کردن IP انتخاب‌شده", "Block selected IP");
+        FtpPolicyHeading.Text = LanguageManager.T("ورود ناموفق FTP/Cleartext", "Failed FTP/cleartext logons");
+        FtpPolicyHint.Text = LanguageManager.T("رویداد امنیتی 4625 با نوع ورود ۸ (NetworkCleartext). ممکن است شامل سرویس‌های cleartext دیگر هم باشد؛ پیش‌فرض فقط مشاهده است.", "Security event 4625, logon type 8 (NetworkCleartext). May include other cleartext services; observe only by default.");
+        FtpDetectionInput.Content = LanguageManager.T("فعال‌سازی تشخیص ورود ناموفق FTP/Cleartext", "Enable failed FTP/cleartext logon detection");
+        FtpAutoBlockInput.Content = LanguageManager.T("مسدودسازی خودکار IP عمومی؛ شبکه داخلی فقط با تأیید", "Automatically block public IPs; private IPs require confirmation");
+        FtpThresholdLabel.Text = LanguageManager.T("حداقل خطا (۲ تا ۱۰۰۰)", "Failure threshold (2-1000)");
+        FtpWindowLabel.Text = LanguageManager.T("پنجرهٔ زمانی (۳۰ تا ۳۶۰۰)", "Window, seconds (30-3600)");
+        FtpDurationLabel.Text = LanguageManager.T("مدت مسدودی، دقیقه (۱ تا ۱۰۰۸۰)", "Block duration, minutes (1-10080)");
+        FtpAlertsTitle.Text = LanguageManager.T("ورودهای ناموفق FTP/Cleartext", "Failed FTP/cleartext logons");
+        FtpAlertsHint.Text = LanguageManager.T("رویداد 4625 نوع ۸؛ ممکن است همهٔ شکست‌های FTP را پوشش ندهد.", "Event 4625 type 8; may not cover all FTP failures.");
+        BlockFtpButton.Content = LanguageManager.T("مسدود کردن IP انتخاب‌شده", "Block selected IP");
         PrivatePolicyHelp.Text = LanguageManager.T("خالی: استفاده از آستانه یا مدت عمومی؛ پنجرهٔ آهستهٔ خالی: ۹۰۰ ثانیه. IP داخلی فقط با انتخاب شما مسدود می‌شود.", "Blank: inherit public threshold or duration; a blank slow window means 900 seconds. Internal IPs require your decision to block.");
         PrivatePortsLabel.Text = LanguageManager.T("پورت‌های متمایز داخلی (۱۰ تا ۵۰۰)", "Internal distinct ports (10–500)");
         PrivateEventsLabel.Text = LanguageManager.T("حداقل رویداد داخلی (۲۰ تا ۱۰۰۰۰)", "Internal minimum events (20–10000)");
@@ -338,6 +358,14 @@ public partial class MainWindow : Window
         RdpAlertsGrid.ItemsSource = snapshot.RdpAlerts;
         RdpAlertsGrid.SelectedItem = snapshot.RdpAlerts.FirstOrDefault(x => x.Ip == selectedRdpIp);
         BlockRdpButton.IsEnabled = _connected && RdpAlertsGrid.SelectedItem is ControlRdpAlert;
+        string? selectedSqlIp = (SqlAlertsGrid.SelectedItem as ControlRdpAlert)?.Ip;
+        SqlAlertsGrid.ItemsSource = snapshot.SqlAlerts;
+        SqlAlertsGrid.SelectedItem = snapshot.SqlAlerts.FirstOrDefault(x => x.Ip == selectedSqlIp);
+        BlockSqlButton.IsEnabled = _connected && SqlAlertsGrid.SelectedItem is ControlRdpAlert;
+        string? selectedFtpIp = (FtpAlertsGrid.SelectedItem as ControlRdpAlert)?.Ip;
+        FtpAlertsGrid.ItemsSource = snapshot.FtpAlerts;
+        FtpAlertsGrid.SelectedItem = snapshot.FtpAlerts.FirstOrDefault(x => x.Ip == selectedFtpIp);
+        BlockFtpButton.IsEnabled = _connected && FtpAlertsGrid.SelectedItem is ControlRdpAlert;
         BlocksGrid.SelectedItem = snapshot.Blocks.FirstOrDefault(x => x.Ip == selectedBlockIp);
         AlertsGrid.SelectedItem = snapshot.Alerts.FirstOrDefault(x => x.Ip == selectedAlertIp);
         AlertsSummary.Text = snapshot.Alerts.Count == 0 ? LanguageManager.T("هشدار داخلی ثبت نشده است.", "No internal alerts.") : LanguageManager.T($"{snapshot.Alerts.Count} هشدار داخلی؛ برای بررسی به بخش هشدارهای شبکه داخلی بروید.", $"{snapshot.Alerts.Count} internal alerts; open Internal alerts to review.");
@@ -362,6 +390,16 @@ public partial class MainWindow : Window
         RdpThresholdInput.Text = snapshot.Settings.RdpFailureThreshold.ToString();
         RdpWindowInput.Text = snapshot.Settings.RdpWindowSeconds.ToString();
         RdpDurationInput.Text = snapshot.Settings.RdpBlockMinutes.ToString();
+        SqlDetectionInput.IsChecked = snapshot.Settings.SqlDetectionEnabled;
+        SqlAutoBlockInput.IsChecked = snapshot.Settings.SqlAutoBlockPublic;
+        SqlThresholdInput.Text = snapshot.Settings.SqlFailureThreshold.ToString();
+        SqlWindowInput.Text = snapshot.Settings.SqlWindowSeconds.ToString();
+        SqlDurationInput.Text = snapshot.Settings.SqlBlockMinutes.ToString();
+        FtpDetectionInput.IsChecked = snapshot.Settings.FtpDetectionEnabled;
+        FtpAutoBlockInput.IsChecked = snapshot.Settings.FtpAutoBlockPublic;
+        FtpThresholdInput.Text = snapshot.Settings.FtpFailureThreshold.ToString();
+        FtpWindowInput.Text = snapshot.Settings.FtpWindowSeconds.ToString();
+        FtpDurationInput.Text = snapshot.Settings.FtpBlockMinutes.ToString();
         PrivatePortsInput.Text = snapshot.Settings.PrivateDistinctPorts?.ToString() ?? "";
         PrivateEventsInput.Text = snapshot.Settings.PrivateMinimumAttempts?.ToString() ?? "";
         PrivateDeniedInput.Text = snapshot.Settings.PrivateMinimumDeniedPorts?.ToString() ?? "";
@@ -489,10 +527,42 @@ public partial class MainWindow : Window
     private async void BlockRdp_Click(object sender, RoutedEventArgs e)
     {
         if (RdpAlertsGrid.SelectedItem is not ControlRdpAlert alert) return;
-        if (MessageBox.Show(LanguageManager.T($"IP {alert.Ip} با مدت سیاست ورود ناموفق مسدود شود؟", $"Block {alert.Ip} for the failed-logon policy duration?"), "ScanBlocker", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(LanguageManager.T($"IP {alert.Ip} برای مدت سیاست ورود ناموفق مسدود شود؟", $"Block {alert.Ip} for the failed-logon policy duration?"), "ScanBlocker", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
             var response = await ControlClient.SendAsync(new ControlRequest { Action = "blockRdp", Ip = alert.Ip });
+            if (!response.Success) throw new InvalidOperationException(response.Message);
+            if (response.Snapshot is not null) Display(response.Snapshot);
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LanguageManager.T("خطای مسدودسازی", "Block error")); }
+    }
+
+    private void SqlAlertsSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        BlockSqlButton.IsEnabled = _connected && SqlAlertsGrid.SelectedItem is ControlRdpAlert;
+
+    private async void BlockSql_Click(object sender, RoutedEventArgs e)
+    {
+        if (SqlAlertsGrid.SelectedItem is not ControlRdpAlert alert) return;
+        if (MessageBox.Show(LanguageManager.T($"IP {alert.Ip} برای مدت سیاست ورود ناموفق SQL مسدود شود؟", $"Block {alert.Ip} for the SQL failed-logon policy duration?"), "ScanBlocker", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            var response = await ControlClient.SendAsync(new ControlRequest { Action = "blockSql", Ip = alert.Ip });
+            if (!response.Success) throw new InvalidOperationException(response.Message);
+            if (response.Snapshot is not null) Display(response.Snapshot);
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, LanguageManager.T("خطای مسدودسازی", "Block error")); }
+    }
+
+    private void FtpAlertsSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        BlockFtpButton.IsEnabled = _connected && FtpAlertsGrid.SelectedItem is ControlRdpAlert;
+
+    private async void BlockFtp_Click(object sender, RoutedEventArgs e)
+    {
+        if (FtpAlertsGrid.SelectedItem is not ControlRdpAlert alert) return;
+        if (MessageBox.Show(LanguageManager.T($"IP {alert.Ip} برای مدت سیاست ورود ناموفق FTP مسدود شود؟", $"Block {alert.Ip} for the FTP failed-logon policy duration?"), "ScanBlocker", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            var response = await ControlClient.SendAsync(new ControlRequest { Action = "blockFtp", Ip = alert.Ip });
             if (!response.Success) throw new InvalidOperationException(response.Message);
             if (response.Snapshot is not null) Display(response.Snapshot);
         }
@@ -526,7 +596,9 @@ public partial class MainWindow : Window
             MessageBox.Show(LanguageManager.T("سقف و بازهٔ تکرار باید عدد صحیح باشند.", "Escalation cap and repeat window must be whole numbers."), "ScanBlocker");
             return;
         }
-        if (!int.TryParse(RdpThresholdInput.Text, out int rdpThreshold) || !int.TryParse(RdpWindowInput.Text, out int rdpWindow) || !int.TryParse(RdpDurationInput.Text, out int rdpDuration))
+        if (!int.TryParse(RdpThresholdInput.Text, out int rdpThreshold) || !int.TryParse(RdpWindowInput.Text, out int rdpWindow) || !int.TryParse(RdpDurationInput.Text, out int rdpDuration) ||
+            !int.TryParse(SqlThresholdInput.Text, out int sqlThreshold) || !int.TryParse(SqlWindowInput.Text, out int sqlWindow) || !int.TryParse(SqlDurationInput.Text, out int sqlDuration) ||
+            !int.TryParse(FtpThresholdInput.Text, out int ftpThreshold) || !int.TryParse(FtpWindowInput.Text, out int ftpWindow) || !int.TryParse(FtpDurationInput.Text, out int ftpDuration))
         {
             MessageBox.Show(LanguageManager.T("مقادیر سیاست ورود ناموفق باید عدد صحیح باشند.", "Failed-logon policy values must be whole numbers."), "ScanBlocker");
             return;
@@ -559,6 +631,10 @@ public partial class MainWindow : Window
             EscalateRepeatBlocks = EscalateRepeatInput.IsChecked == true, EscalationMaxMinutes = escalationMax, EscalationWindowHours = escalationWindow,
             RdpDetectionEnabled = RdpDetectionInput.IsChecked == true, RdpAutoBlockPublic = RdpAutoBlockInput.IsChecked == true,
             RdpFailureThreshold = rdpThreshold, RdpWindowSeconds = rdpWindow, RdpBlockMinutes = rdpDuration,
+            SqlDetectionEnabled = SqlDetectionInput.IsChecked == true, SqlAutoBlockPublic = SqlAutoBlockInput.IsChecked == true,
+            SqlFailureThreshold = sqlThreshold, SqlWindowSeconds = sqlWindow, SqlBlockMinutes = sqlDuration,
+            FtpDetectionEnabled = FtpDetectionInput.IsChecked == true, FtpAutoBlockPublic = FtpAutoBlockInput.IsChecked == true,
+            FtpFailureThreshold = ftpThreshold, FtpWindowSeconds = ftpWindow, FtpBlockMinutes = ftpDuration,
             BlockMinutes = InfiniteBlockInput.IsChecked == true
                 ? 0 : int.Parse(DurationInput.Text),
             PrivateDistinctPorts = privatePorts, PrivateMinimumAttempts = privateEvents, PrivateMinimumDeniedPorts = privateDenied,
